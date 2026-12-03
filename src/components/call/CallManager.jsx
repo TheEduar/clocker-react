@@ -1,6 +1,6 @@
 // src/components/call/CallManager.jsx
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useMotionValue } from "framer-motion";
 import { useCall } from "../../contexts/CallContext";
 import { useAuth } from "../../contexts/AuthContext";
 import api from "../../services/api";
@@ -30,6 +30,7 @@ const CallManager = () => {
     streamVersion,
     isMuted,
     isCamOff,
+    remoteCamOff,
     isScreenSharing,
     isReconnecting,
     availableDevices,
@@ -51,6 +52,19 @@ const CallManager = () => {
   const [isMinimized, setIsMinimized] = useState(false);
   const [callDuration, setCallDuration] = useState(0);
 
+  // Drag offset for the minimized thumbnail; reset on maximize so the full
+  // screen stage is never left translated off-viewport.
+  const dragX = useMotionValue(0);
+  const dragY = useMotionValue(0);
+
+  const toggleMinimize = () => {
+    if (isMinimized) {
+      dragX.set(0);
+      dragY.set(0);
+    }
+    setIsMinimized((v) => !v);
+  };
+
   const remoteVideoRef = useRef(null);
   const localVideoRef = useRef(null);
   const callingPreviewVideoRef = useRef(null);
@@ -67,6 +81,17 @@ const CallManager = () => {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [callStatus]);
+
+  // Lock background scroll while the call fills the screen (not when minimized).
+  useEffect(() => {
+    if ((callStatus === "active" || callStatus === "calling") && !isMinimized) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prev;
+      };
+    }
+  }, [callStatus, isMinimized]);
 
   // Duration timer
   useEffect(() => {
@@ -129,6 +154,7 @@ const CallManager = () => {
   // Check if remote video track is active (matches MeetingRoom pattern)
   const hasRemoteVideo =
     callType === "video" &&
+    !remoteCamOff &&
     Boolean(remoteStream) &&
     remoteStream.getVideoTracks().some((t) => t.enabled);
 
@@ -207,7 +233,6 @@ const CallManager = () => {
         {/* Active & Calling Screen: Unified single-mounted container that toggles between full stage and floating PiP */}
         {(callStatus === "active" || callStatus === "calling") && (
           <motion.div
-            layout
             drag={isMinimized}
             dragMomentum={false}
             dragConstraints={{
@@ -216,6 +241,7 @@ const CallManager = () => {
               top: -(window.innerHeight - 280),
               bottom: 20,
             }}
+            style={isMinimized ? { x: dragX, y: dragY } : { x: 0, y: 0 }}
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
@@ -287,7 +313,7 @@ const CallManager = () => {
                 )}
                 <Button
                   variant="none"
-                  onClick={() => setIsMinimized(!isMinimized)}
+                  onClick={toggleMinimize}
                   icon={isMinimized ? faWindowMaximize : faWindowMinimize}
                   className="bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
                   title={isMinimized ? "Maximize" : "Minimize"}
