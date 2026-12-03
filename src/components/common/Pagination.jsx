@@ -77,7 +77,7 @@ const Pagination = ({
                 onClick={() => onPageChange(page)}
                 aria-current={isCurrent ? "page" : undefined}
                 aria-label={`Page ${page}`}
-                className={`min-w-9.5 px-3 py-2 text-xs font-bold ${
+                className={`min-w-9.5 px-3 py-2 text-xs font-medium ${
                   isCurrent ? "shadow-md" : ""
                 }`}
               >
@@ -99,7 +99,7 @@ const Pagination = ({
       )}
 
       {showDetails && effectiveTotalRecords > 0 && (
-        <p className="text-center text-[10px] text-vgsgray italic font-medium uppercase tracking-wider">
+        <p className="text-center text-xs text-vgsblack/60 tabular-nums">
           Showing {currentCount} of {effectiveTotalRecords} {unit}
         </p>
       )}

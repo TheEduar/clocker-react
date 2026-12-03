@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheckCircle,
@@ -81,17 +81,10 @@ const Toast = ({
   isPreview = false,
 }) => {
   const [isExiting, setIsExiting] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [displayText, setDisplayText] = useState(streaming ? "" : message);
 
   const config = useMemo(() => TOAST_CONFIG[type] || TOAST_CONFIG.info, [type]);
-
-  useEffect(() => {
-    if (!isPreview && type !== "loading") {
-      const audio = new Audio("sounds/noty.mp3");
-      audio.volume = 0.4;
-      audio.play().catch(() => {});
-    }
-  }, [isPreview, type]);
 
   useEffect(() => {
     if (streaming && message) {
@@ -113,21 +106,31 @@ const Toast = ({
     setTimeout(() => onClose(id), 300);
   }, [isPreview, onClose, id]);
 
+  // Auto-dismiss after 10s, but pause the countdown while hovered/focused so
+  // the user can finish reading. Track the remaining time across pauses.
+  const remainingRef = useRef(10000);
   useEffect(() => {
-    if (!isPreview && type !== "loading") {
-      const timer = setTimeout(() => handleClose(), 10000);
-      return () => clearTimeout(timer);
-    }
-  }, [isPreview, type, handleClose]);
+    if (isPreview || type === "loading" || paused) return;
+    const start = Date.now();
+    const timer = setTimeout(handleClose, remainingRef.current);
+    return () => {
+      clearTimeout(timer);
+      remainingRef.current -= Date.now() - start;
+    };
+  }, [isPreview, type, paused, handleClose]);
 
   return (
     <div
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
       className={`
-        relative flex items-center gap-3 w-85 p-4 mb-3
-        bg-white/90 backdrop-blur-md border border-gray-100
+        relative flex items-center gap-3 w-[calc(100vw-1.5rem)] max-w-85 p-4 mb-3
+        bg-vgswhite/90 backdrop-blur-md border border-vgsgray/20
         rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.12)]
         overflow-hidden group border-l-4
-        ${config.borderColor} 
+        ${config.borderColor}
         ${isExiting ? "animate-toast-out" : isPreview ? "" : config.animation}
       `}
     >
@@ -146,10 +149,10 @@ const Toast = ({
       </div>
 
       <div className="flex-1 min-w-0">
-        <h4 className="text-[13px] font-bold text-vgsblack leading-tight">
+        <h4 className="text-sm font-semibold text-vgsblack leading-tight">
           {title || "Notification Title"}
         </h4>
-        <p className="text-[11px] text-vgsgray mt-0.5 leading-relaxed">
+        <p className="text-xs text-vgsgray mt-0.5 leading-relaxed">
           {displayText || "Message content..."}
           {streaming && displayText.length < message.length && (
             <span
@@ -161,13 +164,15 @@ const Toast = ({
 
       <button
         onClick={handleClose}
-        className={`shrink-0 p-1.5 text-vgsgray hover:text-vgsred hover:bg-gray-50 rounded-md transition-all ${isPreview ? "opacity-30 cursor-default" : ""}`}
+        aria-label="Dismiss notification"
+        className={`shrink-0 p-1.5 text-vgsgray hover:text-vgsred hover:bg-vgsgray/10 rounded-md transition-all ${isPreview ? "opacity-30 cursor-default" : ""}`}
       >
         <FontAwesomeIcon icon={faTimes} size="sm" />
       </button>
 
       <div className="absolute bottom-0 left-0 right-0 h-0.75 bg-black/5">
         <div
+          style={{ animationPlayState: paused ? "paused" : "running" }}
           className={`h-full origin-left ${isPreview || type === "loading" ? "w-full" : "animate-progress-bar"} ${config.barColor}`}
         />
       </div>

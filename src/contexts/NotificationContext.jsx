@@ -12,6 +12,9 @@ import Toast from "../components/common/Toast";
 const NotificationContext = createContext();
 export const useNotification = () => useContext(NotificationContext);
 
+// How many toasts may stack on screen at once; older ones drop off the top.
+const MAX_VISIBLE_TOASTS = 3;
+
 export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [activeToasts, setActiveToasts] = useState([]);
@@ -79,16 +82,43 @@ export const NotificationProvider = ({ children }) => {
       setNotifications((prev) => [newNotif, ...prev]);
 
       if (isNew) {
-        if (audioEnabled.current && type !== "loading") {
-          const audio = new Audio("sounds/noty.mp3");
-          audio.play().catch(() => {});
+        // Sound, vibration and the system notification live here only — the
+        // Toast component must not re-trigger them, or every alert fires twice.
+        if (type !== "loading") {
+          if (audioEnabled.current) {
+            const audio = new Audio("sounds/noty.mp3");
+            audio.play().catch(() => {});
+          }
+
+          // Muted chat senders already returned above, so any vibration here
+          // is for an alert the user still wants.
+          if (typeof navigator.vibrate === "function") navigator.vibrate(60);
+
+          if (document.hidden && Notification.permission === "granted") {
+            const sysNotif = new Notification(title, { body: message });
+            sysNotif.onclick = () => {
+              window.focus();
+              sysNotif.close();
+            };
+          }
         }
 
-        if (document.hidden && Notification.permission === "granted" && type !== "loading") {
-          new Notification(title, { body: message });
-        }
-
-        setActiveToasts((prev) => [...prev, newNotif]);
+        setActiveToasts((prev) => {
+          // Drop a copy of this alert that is still on screen (dedup), then
+          // cap the visible stack so a burst can't bury the UI.
+          const deduped =
+            type === "loading"
+              ? prev
+              : prev.filter(
+                  (t) =>
+                    !(
+                      t.title === title &&
+                      t.message === message &&
+                      t.type === type
+                    ),
+                );
+          return [...deduped, newNotif].slice(-MAX_VISIBLE_TOASTS);
+        });
       }
       return id;
     },

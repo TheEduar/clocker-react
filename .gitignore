@@ -38,6 +38,7 @@ GEMINI.md
 .geminiignore
 .agents/
 AGENTS.md
+.claude/
 
 # Testing & Browser Automation
 .playwright-mcp/

@@ -1,10 +1,11 @@
 // src/components/admin/UserForm.jsx
-import { useState, useEffect, useCallback, memo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect, useCallback, useId, memo } from "react";
+import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import Button from "../common/Button";
 import Input from "../common/Input";
 import Pin from "../common/Pin";
 import api from "../../services/api";
+import { formatPermissionName } from "../../utils/formatters";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import {
@@ -20,11 +21,8 @@ import {
 import Badge from "../common/Badge";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
-/**
- * Sub-componentes
- */
 const UserFormFields = memo(
-  ({ formData, onFieldChange, isEditMode, activeGroupName }) => {
+  ({ formData, onFieldChange, isEditMode, activeGroupName, errors }) => {
     return (
       <fieldset className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Input
@@ -35,6 +33,7 @@ const UserFormFields = memo(
           value={formData.cedula}
           onChange={(e) => onFieldChange("cedula", e.target.value)}
           placeholder="Enter ID number"
+          error={errors?.cedula}
         />
         <Input
           required
@@ -44,6 +43,7 @@ const UserFormFields = memo(
           value={formData.nombre}
           onChange={(e) => onFieldChange("nombre", e.target.value)}
           placeholder="Enter a name"
+          error={errors?.nombre}
         />
         <div className="space-y-1">
           <Input
@@ -57,9 +57,8 @@ const UserFormFields = memo(
             <option value="administrator">Group Administrator</option>
           </Input>
           {formData.rol === "administrator" && (
-            <p className="text-[10px] text-vgsdarkblue mt-1 font-bold uppercase italic">
-              * Group Admins receive all permissions for this group
-              automatically.
+            <p className="mt-1 text-xs text-vgsdarkblue/80">
+              Group admins automatically receive all permissions for this group.
             </p>
           )}
         </div>
@@ -110,7 +109,8 @@ const UserPermissionsSelector = memo(
                 <label
                   key={perm.id}
                   className={`
-                relative flex items-center p-2 rounded-lg border transition-all cursor-pointer
+                relative flex items-center p-2 rounded-lg border transition-colors cursor-pointer
+                focus-within:ring-2 focus-within:ring-vgsdarkblue/40 focus-within:ring-offset-1
                 ${isActive ? "bg-vgsred/10 border-vgsred/30 shadow-sm" : "bg-vgswhite border-vgsgray/50 hover:bg-vgsgray/20"}
               `}
                 >
@@ -124,17 +124,17 @@ const UserPermissionsSelector = memo(
                   )}
                   <input
                     type="checkbox"
-                    className="hidden"
+                    className="sr-only"
                     checked={isActive}
                     onChange={() => onToggle(perm.id)}
                   />
                   <div className="flex flex-col">
                     <span
-                      className={`text-xs font-bold ${isActive ? "text-vgsred" : "text-vgsblack"}`}
+                      className={`text-xs font-medium ${isActive ? "text-vgsred" : "text-vgsblack"}`}
                     >
-                      {perm.name}
+                      {formatPermissionName(perm.name)}
                     </span>
-                    <span className="text-[10px] text-vgsblack leading-tight">
+                    <span className="text-[11px] text-vgsblack/70 leading-tight">
                       {perm.description}
                     </span>
                   </div>
@@ -148,12 +148,12 @@ const UserPermissionsSelector = memo(
   },
 );
 
-/**
- * Componente Principal UserForm
- */
+// Main UserForm component
 const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
   const { token, can, activeGroup } = useAuth();
   const { addNotification } = useNotification();
+  const dragControls = useDragControls();
+  const headingId = useId();
   const [formData, setFormData] = useState({
     cedula: "",
     nombre: "",
@@ -163,8 +163,11 @@ const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
   });
   const [allPermissions, setAllPermissions] = useState([]);
   const [loadingPerms, setLoadingPerms] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
   const handleFieldChange = useCallback((field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
   }, []);
 
   const handlePermissionToggle = useCallback((permId) => {
@@ -177,18 +180,33 @@ const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
     });
   }, []);
 
+  // Required-field check; the backend remains the source of truth for the rest.
+  const validate = () => {
+    const next = {};
+    if (!formData.cedula.trim()) next.cedula = "Identification is required";
+    if (!formData.nombre.trim()) next.nombre = "Name is required";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const res = await onSubmit(formData);
-    if (res.success) {
-      addNotification(
-        "Success",
-        "User and group permissions saved!",
-        "success",
-      );
-      onClose();
-    } else {
-      addNotification("Error", res.error, "error");
+    if (submitting || !validate()) return;
+    setSubmitting(true);
+    try {
+      const res = await onSubmit(formData);
+      if (res.success) {
+        addNotification(
+          "Success",
+          "User and group permissions saved!",
+          "success",
+        );
+        onClose();
+      } else {
+        addNotification("Error", res.error, "error");
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -228,6 +246,16 @@ const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
     }
   }, [initialData, token, can]);
 
+  // Close on Escape, unless a save is in flight.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !submitting) onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, submitting, onClose]);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -243,10 +271,15 @@ const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-vgsblack/60 backdrop-blur-sm pointer-events-auto"
-            onClick={onClose}
+            onClick={submitting ? undefined : onClose}
           />
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={headingId}
             drag
+            dragListener={false}
+            dragControls={dragControls}
             dragMomentum={false}
             dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
             dragElastic={0.1}
@@ -254,13 +287,16 @@ const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             className={`
-                relative bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden 
+                relative bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden
                 pointer-events-auto border-t-4 ${initialData ? "border-vgsdarkblue" : "border-vgsred"}
-                select-none flex flex-col max-h-[90vh]
+                flex flex-col max-h-[90vh]
               `}
           >
-            {/* Header */}
-            <header className="drag-handle cursor-grab active:cursor-grabbing p-6 bg-vgswhite flex items-center gap-4">
+            {/* Only the header initiates the drag, so inputs stay fully usable. */}
+            <header
+              onPointerDown={(e) => dragControls.start(e)}
+              className="cursor-grab active:cursor-grabbing select-none p-6 bg-vgswhite flex items-center gap-4"
+            >
               <div
                 className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 text-vgswhite ${initialData ? "bg-vgsdarkblue " : "bg-vgsred"}`}
               >
@@ -270,10 +306,13 @@ const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
                 />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-vgsblack leading-none">
-                  {initialData ? "Edit Member" : "Register Member"}
+                <h3
+                  id={headingId}
+                  className="text-lg font-semibold text-vgsblack leading-none"
+                >
+                  {initialData ? "Edit member" : "Register member"}
                 </h3>
-                <p className="text-[10px] text-vgsgray uppercase font-bold tracking-widest mt-1">
+                <p className="mt-1 text-xs text-vgsgray">
                   Workspace: {activeGroup?.name}
                 </p>
               </div>
@@ -289,6 +328,7 @@ const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
                   onFieldChange={handleFieldChange}
                   isEditMode={!!initialData}
                   activeGroupName={activeGroup?.name}
+                  errors={errors}
                 />
 
                 {can("Manage Permissions") &&
@@ -307,17 +347,23 @@ const UserForm = ({ onSubmit, onClose, initialData, isOpen = true }) => {
                   type="submit"
                   variant={initialData ? "blue" : "red"}
                   animation="shrink"
+                  disabled={submitting}
                   icon={initialData ? faArrowsRotate : faUserPlus}
-                  iconClassName={initialData ? "animate-spin" : ""}
+                  iconClassName={submitting ? "animate-spin" : ""}
                   className="px-8"
                 >
-                  {initialData ? "Update Member" : "Create Member"}
+                  {submitting
+                    ? "Saving"
+                    : initialData
+                      ? "Update member"
+                      : "Create member"}
                 </Button>
                 <Button
                   type="button"
                   variant="gray"
                   animation="shrink"
                   onClick={onClose}
+                  disabled={submitting}
                   icon={faAngleLeft}
                   className="px-6"
                 >

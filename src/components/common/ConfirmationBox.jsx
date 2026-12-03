@@ -1,6 +1,7 @@
 // src/components/common/ConfirmationBox.jsx
 import { motion, AnimatePresence } from "framer-motion";
 import Button from "./Button";
+import { DURATION, EASE_OUT, RISE } from "./animations";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 const ConfirmationBox = ({
@@ -68,16 +69,16 @@ const ConfirmationBox = ({
       border: "border-vgsblack",
     },
     blue: {
-      iconBg: "bg-blue-100",
+      iconBg: "bg-vgsdarkblue/10",
       iconColor: "text-vgsdarkblue",
       btnVariant: "blue",
       border: "border-vgsdarkblue",
     },
     white: {
-      iconBg: "bg-gray-100",
+      iconBg: "bg-vgsgray/20",
       iconColor: "text-vgsblack",
       btnVariant: "gray",
-      border: "border-gray-300",
+      border: "border-vgsgray",
     },
   };
 
@@ -99,9 +100,10 @@ const ConfirmationBox = ({
             dragMomentum={false}
             dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
             dragElastic={0.1}
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            initial={{ opacity: 0, y: RISE }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: RISE }}
+            transition={{ duration: DURATION.base, ease: EASE_OUT }}
             className={`
               relative bg-vgswhite rounded-xl shadow-2xl w-full max-w-md overflow-hidden 
               pointer-events-auto border-t-4 ${config.border}
@@ -120,11 +122,11 @@ const ConfirmationBox = ({
                 </div>
 
                 <div className="flex-1">
-                  <h3 className="text-lg font-bold text-vgsblack leading-none">
+                  <h3 className="text-lg font-semibold text-vgsblack leading-none">
                     {title}
                   </h3>
                   {description && (
-                    <p className="mt-2 text-sm text-gray-500">{description}</p>
+                    <p className="mt-2 text-sm text-vgsblack/70">{description}</p>
                   )}
                 </div>
               </div>
@@ -139,9 +141,9 @@ const ConfirmationBox = ({
                 iconClassName={confirmIconClassName}
                 disabled={loading}
                 className="px-6"
-                animation="translate gradient"
+                animation="translate"
               >
-                {loading ? "Processing..." : confirmText}
+                {loading ? "Processing" : confirmText}
               </Button>
               <Button
                 onClick={onClose}

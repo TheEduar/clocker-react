@@ -1,68 +1,84 @@
 // components/admin/HistoryPanel.jsx
 import { useState, useEffect, useRef, useCallback, memo } from "react";
-import { motion, AnimatePresence } from "framer-motion"; 
+import { motion, AnimatePresence } from "framer-motion";
 import api from "../../services/api";
-import Card from "../common/Card";
-import { formatDuration, formatDateTime } from "../../utils/formatters";
+import { formatDuration, formatDateTime, shortenName } from "../../utils/formatters";
+import { STATUS_CONFIG } from "../layout/statusConfig";
 import FilterBar from "./FilterBar";
 import StatusBadge from "../common/StatusBadge";
 import Pagination from "../common/Pagination";
 import { useNotification } from "../../contexts/NotificationContext";
-import {
-  staggerContainer,
-  historyRowVariants
-} from "../common/animations";
+import { staggerContainer, historyRowVariants } from "../common/animations";
 
 const containerVariants = staggerContainer(0.08);
 
-const HistoryItem = memo(({ record }) => (
-  <motion.div
-    variants={historyRowVariants}
-    layout
-    className="w-full"
-  >
-    <Card className="hover:shadow-md border-l-4 border-gray-200 transition-shadow">
-      <header className="flex justify-between items-start">
-        <div>
-          <p className="font-bold text-gray-900 underline">{record.nombre}</p>
-        </div>
-        <StatusBadge status={record.status} />
-      </header>
+// Mirrors StatusBadge's normalization so the timeline dot shares its colors.
+const statusConfigFor = (status) => {
+  let key = status ? status.trim().toLowerCase() : "offline";
+  if (key === "meeting" || key === "team") key = "team_meeting";
+  return STATUS_CONFIG[key] || STATUS_CONFIG.default;
+};
 
-      <section className="mt-3 text-[11px] text-gray-500 bg-gray-50 p-3 rounded-lg grid grid-cols-1 sm:grid-cols-2 gap-2 border border-gray-100 font-medium">
-        <div>
-          <span className="text-gray-400 uppercase mr-1 font-bold">Start:</span>
-          {formatDateTime(record.started_at)}
+const HistoryTimelineItem = memo(({ record, isLast }) => {
+  const config = statusConfigFor(record.status);
+  return (
+    <motion.li
+      variants={historyRowVariants}
+      layout
+      className="relative flex gap-4 border-b border-vgsgray/40 py-4 first:pt-0 last:border-b-0 last:pb-0"
+    >
+      <div className="flex flex-col items-center">
+        <span
+          className={`mt-1 h-3 w-3 shrink-0 rounded-full border ${config.classes}`}
+        />
+        {!isLast && <span className="mt-1 w-px flex-1 bg-vgsgray/30" />}
+      </div>
+
+      <div className="flex flex-1 justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p
+            title={record.nombre}
+            className="font-medium capitalize text-vgsblack"
+          >
+            {shortenName(record.nombre)}
+          </p>
+          <StatusBadge status={record.status} />
         </div>
-        <div>
-          <span className="text-gray-400 uppercase mr-1 font-bold">End:</span>
+
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-vgsblack/60">
+          <span className="tabular-nums">
+            {formatDateTime(record.started_at)}
+          </span>
+          <span className="text-vgsblack/30">&rarr;</span>
           {record.ended_at ? (
-            formatDateTime(record.ended_at)
+            <span className="tabular-nums">
+              {formatDateTime(record.ended_at)}
+            </span>
           ) : (
-            <span className="text-green-600 italic">In progress...</span>
+            <span className="font-medium text-green-600">In progress</span>
+          )}
+          {record.duration_minutes !== null && (
+            <>
+              <span className="text-vgsblack/30">&middot;</span>
+              <span className="tabular-nums">
+                {formatDuration(record.duration_minutes)}
+              </span>
+            </>
           )}
         </div>
-        {record.duration_minutes !== null && (
-          <div className="col-span-full pt-2 text-gray-500">
-            <span className="text-gray-400 uppercase mr-1 font-bold">
-              DURATION:
-            </span>
-            {formatDuration(record.duration_minutes)}
-          </div>
-        )}
-      </section>
-    </Card>
-  </motion.div>
-));
+      </div>
+    </motion.li>
+  );
+});
 
-HistoryItem.displayName = "HistoryItem";
+HistoryTimelineItem.displayName = "HistoryTimelineItem";
 
 const EmptyHistoryState = () => (
   <motion.div
     variants={historyRowVariants}
-    className="text-center py-16 bg-white rounded-xl border-2 border-dashed text-gray-400"
+    className="rounded-xl border-2 border-dashed border-vgsgray/40 bg-vgsgray/10 py-16 text-center text-vgsblack/60"
   >
-    No records found.
+    No records found
   </motion.div>
 );
 
@@ -135,7 +151,9 @@ const HistoryPanel = ({ token }) => {
         };
 
         const cleanParams = Object.fromEntries(
-          Object.entries(params).filter(([_, v]) => v !== null && v !== "" && v !== undefined)
+          Object.entries(params).filter(
+            ([, v]) => v !== null && v !== "" && v !== undefined,
+          ),
         );
 
         const response = await api.getHistory(token, cleanParams);
@@ -187,31 +205,35 @@ const HistoryPanel = ({ token }) => {
         showStatusFilter={true}
         showDateFilter={true}
       />
-      
+
       <main className="min-h-125">
         {loading ? (
-          <div className="text-center py-12 text-gray-400 animate-pulse font-medium">
+          <div className="py-12 text-center text-sm text-vgsblack/50">
             Fetching history records...
           </div>
         ) : (
           <div className="flex flex-col space-y-4">
             <AnimatePresence mode="wait">
-              <motion.div 
-                key={`${JSON.stringify(debouncedFilters)}-${currentPage}`}
-                variants={containerVariants}
-                initial="hidden"
-                animate="visible"
-                exit="exit"
-                className="space-y-3"
-              >
-                {history.length > 0 ? (
-                  history.map((record) => (
-                    <HistoryItem key={record.history_id} record={record} />
-                  ))
-                ) : (
-                  <EmptyHistoryState key="empty" />
-                )}
-              </motion.div>
+              {history.length > 0 ? (
+                <motion.ol
+                  key={`${JSON.stringify(debouncedFilters)}-${currentPage}`}
+                  variants={containerVariants}
+                  initial="hidden"
+                  animate="visible"
+                  exit="exit"
+                  className="rounded-xl border border-vgsgray/30 bg-vgswhite p-5 shadow-xs"
+                >
+                  {history.map((record, index) => (
+                    <HistoryTimelineItem
+                      key={record.history_id}
+                      record={record}
+                      isLast={index === history.length - 1}
+                    />
+                  ))}
+                </motion.ol>
+              ) : (
+                <EmptyHistoryState key="empty" />
+              )}
             </AnimatePresence>
 
             {history.length > 0 && (

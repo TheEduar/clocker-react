@@ -29,37 +29,35 @@ const UserRow = memo(
           {user.nombre}
         </td>
         <td className="text-center px-4 py-4">
-          <Badge variant="gray" size="sm">
+          <Badge variant="gray" size="sm" className="capitalize">
             {user.rol}
           </Badge>
         </td>
         <td className="text-center px-4 py-4">
-          <Badge
-            variant={user.is_active ? "red" : "gray"}
-            size="sm"
-            className="italic"
-          >
+          <Badge variant={user.is_active ? "red" : "gray"} size="sm">
             {user.is_active ? "Active" : "Inactive"}
           </Badge>
         </td>
         <td className="text-center px-6 py-4 whitespace-nowrap">
           <div className="flex justify-center gap-2">
-            {canDelete && (
-              <Button
-                onClick={() => onDelete(user)}
-                icon={faTrash}
-                title="Delete user"
-                variant="red"
-                animation="grow"
-                className="text-xs py-1"
-              />
-            )}
             {canEdit && (
               <Button
                 onClick={() => onEdit(user)}
                 icon={faEdit}
                 title="Edit user"
+                aria-label="Edit user"
                 variant="blue"
+                animation="grow"
+                className="text-xs py-1"
+              />
+            )}
+            {canDelete && (
+              <Button
+                onClick={() => onDelete(user)}
+                icon={faTrash}
+                title="Delete user"
+                aria-label="Delete user"
+                variant="red"
                 animation="grow"
                 className="text-xs py-1"
               />
@@ -104,7 +102,7 @@ const UserTable = memo(({ users, onDelete, onEdit, sorting, onSort }) => {
     <div className="overflow-x-auto md:scrollbar-none shadow-sm rounded-lg border border-vgsgray/30 bg-vgswhite">
       <table className="min-w-full border-collapse">
         <thead>
-          <tr className=" text-vgswhite">
+          <tr>
             <SortableHeader 
               label="Identification" 
               column="cedula" 
@@ -129,7 +127,10 @@ const UserTable = memo(({ users, onDelete, onEdit, sorting, onSort }) => {
               currentSort={sorting} 
               onSort={onSort}
             />
-            <th scope="col" className="w-5 bg-vgsred text-center uppercase tracking-wider text-[11px] font-bold">
+            <th
+              scope="col"
+              className="bg-vgsgray/10 border-b border-vgsblack/[0.08] px-6 py-3 text-center text-xs font-medium text-vgsblack/60"
+            >
               Actions
             </th>
           </tr>
@@ -157,9 +158,9 @@ const UserTable = memo(({ users, onDelete, onEdit, sorting, onSort }) => {
               >
                 <td
                   colSpan="5"
-                  className="py-10 text-center text-vgsgray text-sm italic"
+                  className="py-10 text-center text-sm text-vgsblack/60"
                 >
-                  No users available to display.
+                  No users to display
                 </td>
               </motion.tr>
             )}

@@ -9,53 +9,24 @@ import {
   faCalendarCheck,
   faCheck,
   faXmark,
+  faDesktop,
 } from "@fortawesome/free-solid-svg-icons";
 import Button from "../common/Button";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useEvents } from "../../contexts/EventsContext";
 import { formatDateTime } from "../../utils/formatters";
+import { notificationDropdown, notificationItem } from "../common/animations";
 
-const dropdownVariants = {
-  hidden: {
-    opacity: 0,
-    y: -20,
-    scale: 0.95,
-    transformOrigin: "top right",
-  },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      type: "spring",
-      stiffness: 300,
-      damping: 25,
-      staggerChildren: 0.05,
-      delayChildren: 0.1,
-    },
-  },
-  exit: {
-    opacity: 0,
-    y: -20,
-    scale: 0.95,
-    transition: { duration: 0.2, ease: "easeOut" },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, x: 20 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: { type: "spring", stiffness: 300, damping: 25 },
-  },
-};
+const canUseSystemNotifications = typeof Notification !== "undefined";
 
 const NotificationBell = () => {
   const { notifications, markAllAsRead } = useNotification();
   const { pendingAttendances, confirmAttendance } = useEvents();
   const [isOpen, setIsOpen] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [permission, setPermission] = useState(() =>
+    canUseSystemNotifications ? Notification.permission : "denied",
+  );
   const dropdownRef = useRef(null);
   const [lastClearedTimestamp, setLastClearedTimestamp] = useState(() => {
     const saved = localStorage.getItem("vgs_notifications_cleared_at");
@@ -95,6 +66,11 @@ const NotificationBell = () => {
     localStorage.setItem("vgs_notifications_cleared_at", now.toString());
   };
 
+  // Permission must be requested from a user gesture, so this only runs on click.
+  const handleEnableSystemNotifications = () => {
+    Notification.requestPermission().then(setPermission);
+  };
+
   const handleConfirmAction = async (eventId, attended) => {
     setActionLoadingId(eventId);
     try {
@@ -130,11 +106,11 @@ const NotificationBell = () => {
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            variants={dropdownVariants}
+            variants={notificationDropdown}
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="absolute right-0 mt-2 w-84 sm:w-92 bg-vgswhite rounded-xl shadow-2xl border border-vgsgray z-100 overflow-hidden"
+            className="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-92 sm:w-92 bg-vgswhite rounded-xl shadow-2xl border border-vgsgray z-100 overflow-hidden"
           >
             <div className="px-4 pt-3 pb-3 bg-vgsred flex justify-between items-center">
               <h3 className="text-vgswhite font-bold text-sm sm:text-base">
@@ -154,15 +130,15 @@ const NotificationBell = () => {
             {pendingAttendances && pendingAttendances.length > 0 && (
               <div className="bg-amber-50/80 border-b-2 border-amber-200/80 p-3 space-y-2.5 max-h-56 overflow-y-auto">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
                     <FontAwesomeIcon
                       icon={faCalendarCheck}
                       className="text-amber-600"
                     />
-                    Pending Confirmations ({pendingAttendances.length})
+                    Pending confirmations ({pendingAttendances.length})
                   </span>
-                  <span className="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded-full font-bold">
-                    Action Required
+                  <span className="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded-full font-medium">
+                    Action required
                   </span>
                 </div>
 
@@ -233,13 +209,13 @@ const NotificationBell = () => {
                     icon={faInbox}
                     className="text-vgsgray text-4xl mb-2"
                   />
-                  <p className="text-gray-400 text-sm">Nothing here</p>
+                  <p className="text-vgsgray text-sm">Nothing here</p>
                 </motion.div>
               ) : (
                 latestNotifications.map((n) => (
                   <motion.div
                     key={n.id}
-                    variants={itemVariants}
+                    variants={notificationItem}
                     className="p-3.5 border-b border-vgsgray last:border-0 hover:bg-vgsgray/10 transition-colors relative"
                   >
                     <div className="flex gap-3">
@@ -267,6 +243,19 @@ const NotificationBell = () => {
                 ))
               )}
             </div>
+
+            {canUseSystemNotifications && permission === "default" && (
+              <div className="border-t border-vgsgray/40 p-2">
+                <Button
+                  onClick={handleEnableSystemNotifications}
+                  variant="white"
+                  icon={faDesktop}
+                  className="w-full justify-center text-xs text-vgsdarkblue"
+                >
+                  Enable desktop notifications
+                </Button>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

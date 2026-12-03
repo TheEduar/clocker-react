@@ -5,7 +5,7 @@ import Input from "../common/Input";
 import Button from "../common/Button";
 import DateRangePicker from "../common/DateRangePicker";
 import {
-  faBroom,
+  faRotateLeft,
   faMagnifyingGlass,
   faIdBadge,
   faCalendarDays,
@@ -31,7 +31,7 @@ const FilterBar = memo(
 
     return (
       <section
-        className="bg-white p-4 rounded-lg shadow-sm border border-vgsgray/50 mb-6 flex flex-wrap gap-4 items-end"
+        className="bg-vgswhite p-4 rounded-lg shadow-sm border border-vgsgray/50 mb-6 flex flex-wrap gap-4 items-end"
         aria-label="Table filters"
       >
         <div className="flex-1 min-w-37.5">
@@ -41,7 +41,7 @@ const FilterBar = memo(
             onChange={(e) => onFilterChange("nombre", e.target.value)}
             placeholder="Type a name"
             icon={faMagnifyingGlass}
-            animate={true}
+            animate={false}
           />
         </div>
         <div className="w-40">
@@ -51,7 +51,7 @@ const FilterBar = memo(
             onChange={(e) => onFilterChange("cedula", e.target.value)}
             placeholder="12345..."
             icon={faIdBadge}
-            animate={true}
+            animate={false}
           />
         </div>
         {showDateFilter && (
@@ -62,7 +62,7 @@ const FilterBar = memo(
               startDate={filters.fechaInicio}
               endDate={filters.fechaFin}
               onChange={handleDateChange}
-              animate={true}
+              animate={false}
             />
           </div>
         )}
@@ -74,9 +74,9 @@ const FilterBar = memo(
               icon={faFilter}
               value={filters.estado || ""}
               onChange={(e) => onFilterChange("estado", e.target.value)}
-              animate={true}
+              animate={false}
             >
-              <option value="">All Statuses</option>
+              <option value="">All statuses</option>
               {Object.entries(STATUS_CONFIG).map(
                 ([key, value]) =>
                   key !== "default" && (
@@ -90,12 +90,14 @@ const FilterBar = memo(
         )}
         <Button
           onClick={onClear}
-          variant="gray"
+          variant="transparent"
           animation="shrink"
-          className="px-4 py-5.5 text-sm font-medium"
-          icon={faBroom}
+          className="text-vgsblack/60"
+          icon={faRotateLeft}
           title="Clear all filters"
-        />
+        >
+          Reset
+        </Button>
       </section>
     );
   },

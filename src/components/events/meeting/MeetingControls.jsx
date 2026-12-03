@@ -1,4 +1,5 @@
 // src/components/events/meeting/MeetingControls.jsx
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faMicrophone,
   faMicrophoneSlash,
@@ -7,7 +8,10 @@ import {
   faDisplay,
   faPhoneSlash,
 } from "@fortawesome/free-solid-svg-icons";
-import Button from "../../common/Button";
+import DeviceMenu from "./DeviceMenu";
+
+const circleBtn =
+  "w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-base sm:text-lg transition-colors active:scale-95";
 
 const MeetingControls = ({
   isAudioMuted,
@@ -21,85 +25,88 @@ const MeetingControls = ({
   leaveMeeting,
   isHost,
   endMeetingForAll,
+  availableDevices,
+  selectedDevices,
+  onSwitchDevice,
+  onRefreshDevices,
 }) => {
   return (
-    <footer className="h-20 bg-gray-900/95 backdrop-blur-md border-t border-white/10 px-6 flex items-center justify-center shrink-0">
-      <div className="flex items-center gap-3 sm:gap-4">
-        {/* Microphone Toggle */}
-        <Button
+    <footer className="h-20 bg-vgsblack/95 backdrop-blur-md border-t border-vgswhite/10 px-4 sm:px-6 flex items-center justify-center shrink-0">
+      <div className="flex items-center gap-2.5 sm:gap-4">
+        {/* Microphone */}
+        <button
           type="button"
-          variant={isAudioMuted ? "red" : "gray"}
-          animation="shrink"
-          icon={isAudioMuted ? faMicrophoneSlash : faMicrophone}
           onClick={toggleAudio}
-          className={`w-12 h-12 rounded-full p-0 flex items-center justify-center text-lg ${
+          className={`${circleBtn} ${
             isAudioMuted
-              ? "bg-red-600 hover:bg-red-700 text-white"
-              : "bg-gray-800 hover:bg-gray-700 text-white"
+              ? "bg-vgsred text-vgswhite"
+              : "bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite"
           }`}
           title={isAudioMuted ? "Unmute microphone" : "Mute microphone"}
-        />
+        >
+          <FontAwesomeIcon icon={isAudioMuted ? faMicrophoneSlash : faMicrophone} />
+        </button>
 
-        {/* Camera Toggle */}
-        <Button
+        {/* Camera */}
+        <button
           type="button"
-          variant={isVideoOff ? "red" : "gray"}
-          animation="shrink"
-          icon={isVideoOff ? faVideoSlash : faVideo}
           onClick={toggleVideo}
-          className={`w-12 h-12 rounded-full p-0 flex items-center justify-center text-lg ${
+          className={`${circleBtn} ${
             isVideoOff
-              ? "bg-red-600 hover:bg-red-700 text-white"
-              : "bg-gray-800 hover:bg-gray-700 text-white"
+              ? "bg-vgsred text-vgswhite"
+              : "bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite"
           }`}
           title={isVideoOff ? "Turn on camera" : "Turn off camera"}
-        />
+        >
+          <FontAwesomeIcon icon={isVideoOff ? faVideoSlash : faVideo} />
+        </button>
 
-        {/* Screen Share */}
+        {/* Screen share */}
         {allowScreenShare && (
-          <Button
+          <button
             type="button"
-            variant={isScreenSharing ? "blue" : "gray"}
-            animation="shrink"
-            icon={faDisplay}
             onClick={isScreenSharing ? stopScreenShare : startScreenShare}
-            className={`w-12 h-12 rounded-full p-0 flex items-center justify-center text-lg ${
+            className={`${circleBtn} ${
               isScreenSharing
-                ? "bg-blue-600 text-white"
-                : "bg-gray-800 hover:bg-gray-700 text-white"
+                ? "bg-vgsdarkblue text-vgswhite"
+                : "bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite"
             }`}
-            title={
-              isScreenSharing
-                ? "Stop sharing screen"
-                : "Share screen"
-            }
-          />
+            title={isScreenSharing ? "Stop sharing screen" : "Share screen"}
+          >
+            <FontAwesomeIcon icon={faDisplay} />
+          </button>
         )}
 
-        {/* End Call / Leave Meeting */}
-        <div className="flex items-center gap-2 pl-2 sm:pl-4 border-l border-white/15">
-          <Button
+        {/* Device selector */}
+        <DeviceMenu
+          availableDevices={availableDevices}
+          selectedDevices={selectedDevices}
+          onSwitch={onSwitchDevice}
+          onRefresh={onRefreshDevices}
+          buttonClass={`${circleBtn} bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite`}
+        />
+
+        {/* Leave / end */}
+        <div className="flex items-center gap-2 pl-2 sm:pl-4 border-l border-vgswhite/15">
+          <button
             type="button"
-            variant="red"
-            animation="shrink"
-            icon={faPhoneSlash}
             onClick={leaveMeeting}
-            className="px-5 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold bg-red-600 hover:bg-red-700 text-white shadow-lg"
+            className="px-5 sm:px-6 h-11 sm:h-12 rounded-full text-xs sm:text-sm font-semibold bg-vgsred hover:bg-vgsred/90 text-vgswhite flex items-center gap-2 transition-colors active:scale-95"
+            title="Leave meeting"
           >
-            Leave
-          </Button>
+            <FontAwesomeIcon icon={faPhoneSlash} />
+            <span className="hidden sm:inline">Leave</span>
+          </button>
 
           {isHost && (
-            <Button
+            <button
               type="button"
-              variant="transparent"
-              animation="shrink"
               onClick={endMeetingForAll}
-              className="hidden sm:inline-flex px-3 py-2 text-xs text-red-400 hover:text-red-300 font-semibold underline"
+              className="hidden sm:inline-flex px-3 py-2 text-xs text-vgsred/90 hover:text-vgsred font-medium"
               title="End meeting for all participants"
             >
               End for all
-            </Button>
+            </button>
           )}
         </div>
       </div>

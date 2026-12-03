@@ -18,7 +18,7 @@ const Badge = ({
 }) => {
 
   const baseStyles =
-    "inline-flex items-center justify-center font-medium transition-all capitalize";
+    "inline-flex items-center justify-center font-medium transition-colors duration-150 capitalize";
 
   const sizes = {
     xs: "px-1.5 py-0.5 text-[10px] gap-1",
@@ -73,7 +73,7 @@ const Badge = ({
 
   const interactionStyles =
     href || onClick
-      ? "cursor-pointer hover:opacity-80 active:scale-95"
+      ? "cursor-pointer hover:opacity-80 active:scale-[0.98]"
       : "cursor-default";
 
   const combinedClasses = `

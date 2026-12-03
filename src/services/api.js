@@ -1,10 +1,12 @@
 // src/services/api.js
+import { avatarPlaceholder } from "../utils/avatar";
+
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 class ApiService {
   getFileUrl(path, name = "User") {
     if (!path || path === "null" || path === "undefined") {
-      return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff`;
+      return avatarPlaceholder(name);
     }
     if (path.startsWith("http")) return path;
     const backendBase = API_BASE_URL.replace(/\/api$/, "");

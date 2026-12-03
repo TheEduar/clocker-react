@@ -1,10 +1,12 @@
 // src/components/common/animations/transitions.js
+import { DURATION, EASE_OUT, RISE } from './tokens';
+
 export const fadeInUp = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: RISE },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.5, ease: "easeOut" }
+    transition: { duration: DURATION.enter, ease: EASE_OUT }
   }
 };
 
@@ -52,23 +54,8 @@ export const slideInRight = {
   }
 };
 
-export const springUp = {
-  hidden: { 
-    y: 20, 
-    opacity: 0, 
-    scale: 0.95 
-  },
-  visible: { 
-    y: 0, 
-    opacity: 1, 
-    scale: 1,
-    transition: {
-      type: "spring",
-      stiffness: 100,
-      damping: 15
-    }
-  },
-};
+// Kept under its original name for existing imports; no spring or scale.
+export const springUp = fadeInUp;
 
 export const shake = {
   hidden: { opacity: 0, scale: 0.95 },

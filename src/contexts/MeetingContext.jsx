@@ -11,6 +11,12 @@ import {
 import { useAuth } from "./AuthContext";
 import { useNotification } from "./NotificationContext";
 import { ICE_SERVERS } from "../config/webrtc";
+import {
+  getLocalMedia,
+  listMediaDevices,
+  getDeviceTrack,
+  replaceTrackForPeers,
+} from "../utils/webrtc";
 import api from "../services/api";
 
 const MeetingContext = createContext();
@@ -45,6 +51,17 @@ export const MeetingProvider = ({ children }) => {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const screenStreamRef = useRef(null);
 
+  // Device selection (camera / microphone)
+  const [availableDevices, setAvailableDevices] = useState({
+    cameras: [],
+    microphones: [],
+    speakers: [],
+  });
+  const [selectedDevices, setSelectedDevices] = useState({
+    cameraId: null,
+    microphoneId: null,
+  });
+
   // WebRTC multi-peer connections: { [socket_id]: RTCPeerConnection }
   const peerConnections = useRef({});
   const pendingIceCandidates = useRef({});
@@ -75,6 +92,7 @@ export const MeetingProvider = ({ children }) => {
       try {
         pc.onicecandidate = null;
         pc.ontrack = null;
+        pc.onconnectionstatechange = null;
         pc.close();
       } catch (err) {
         console.warn(`[MeetingContext] Error closing pc for ${socketId}:`, err);
@@ -159,6 +177,21 @@ export const MeetingProvider = ({ children }) => {
         }
       };
 
+      // Connection quality indicator per peer
+      pc.onconnectionstatechange = () => {
+        setRemotePeers((prev) =>
+          prev[remoteSocketId]
+            ? {
+                ...prev,
+                [remoteSocketId]: {
+                  ...prev[remoteSocketId],
+                  connection_state: pc.connectionState,
+                },
+              }
+            : prev
+        );
+      };
+
       // 3. Receive remote stream
       pc.ontrack = (event) => {
         console.log(
@@ -226,16 +259,10 @@ export const MeetingProvider = ({ children }) => {
       };
 
       try {
-        let stream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia(constraints);
-        } catch (_mErr) {
-          console.warn("[MeetingContext] Fallback a restricciones basicas:", _mErr);
-          stream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-            video: meetingType === "video",
-          });
-        }
+        const stream = await getLocalMedia(constraints, {
+          audio: true,
+          video: meetingType === "video",
+        });
         if (muteOnEntry) {
           stream.getAudioTracks().forEach((t) => (t.enabled = false));
           setIsAudioMuted(true);
@@ -393,6 +420,53 @@ export const MeetingProvider = ({ children }) => {
       });
     }
   }, [isVideoOff, activeMeeting, socket]);
+
+  // Refresh the list of available cameras / microphones
+  const refreshDevices = useCallback(async () => {
+    setAvailableDevices(await listMediaDevices());
+  }, []);
+
+  // Switch the active camera or microphone without renegotiating (replaceTrack)
+  const switchDevice = useCallback(
+    async (kind, deviceId) => {
+      if (!localStreamRef.current) return;
+      const isVideo = kind === "camera";
+      try {
+        const newTrack = await getDeviceTrack(kind, deviceId);
+        if (!newTrack) return;
+
+        const oldTrack = isVideo
+          ? localStreamRef.current.getVideoTracks()[0]
+          : localStreamRef.current.getAudioTracks()[0];
+        if (oldTrack) {
+          newTrack.enabled = oldTrack.enabled;
+          localStreamRef.current.removeTrack(oldTrack);
+          oldTrack.stop();
+        }
+        localStreamRef.current.addTrack(newTrack);
+
+        // Don't disturb peers' video while a screen share is live.
+        if (!(isVideo && screenStreamRef.current)) {
+          replaceTrackForPeers(peerConnections.current, newTrack);
+        }
+
+        setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
+        setSelectedDevices((prev) => ({
+          ...prev,
+          [isVideo ? "cameraId" : "microphoneId"]: deviceId,
+        }));
+      } catch (err) {
+        console.warn("[MeetingContext] Could not switch device:", err);
+        addNotification(
+          "Device Error",
+          "Could not switch to the selected device.",
+          "error",
+          true
+        );
+      }
+    },
+    [addNotification]
+  );
 
   const stopScreenShare = useCallback(() => {
     if (!isScreenSharing) return;
@@ -698,6 +772,8 @@ export const MeetingProvider = ({ children }) => {
       isAudioMuted,
       isVideoOff,
       isScreenSharing,
+      availableDevices,
+      selectedDevices,
       joinMeeting,
       leaveMeeting,
       endMeetingForAll,
@@ -705,6 +781,8 @@ export const MeetingProvider = ({ children }) => {
       toggleVideo,
       startScreenShare,
       stopScreenShare,
+      refreshDevices,
+      switchDevice,
       setIsMinimized,
     }),
     [
@@ -717,6 +795,8 @@ export const MeetingProvider = ({ children }) => {
       isAudioMuted,
       isVideoOff,
       isScreenSharing,
+      availableDevices,
+      selectedDevices,
       joinMeeting,
       leaveMeeting,
       endMeetingForAll,
@@ -724,6 +804,8 @@ export const MeetingProvider = ({ children }) => {
       toggleVideo,
       startScreenShare,
       stopScreenShare,
+      refreshDevices,
+      switchDevice,
       setIsMinimized,
     ]
   );

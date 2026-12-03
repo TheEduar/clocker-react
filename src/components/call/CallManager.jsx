@@ -14,7 +14,7 @@ import {
   faWindowMinimize,
 } from "@fortawesome/free-solid-svg-icons";
 import RemoteAudioStream from "../common/RemoteAudioStream";
-import { formatSecondsToTime } from "../../utils/formatters";
+import { formatSecondsToTime, shortenName } from "../../utils/formatters";
 import IncomingCallModal from "./IncomingCallModal";
 import CallControlsBar from "./CallControlsBar";
 
@@ -32,6 +32,8 @@ const CallManager = () => {
     isCamOff,
     isScreenSharing,
     isReconnecting,
+    availableDevices,
+    selectedDevices,
     resumableCall,
     acceptCall,
     rejectCall,
@@ -40,6 +42,8 @@ const CallManager = () => {
     toggleVideo,
     startScreenShare,
     stopScreenShare,
+    refreshDevices,
+    switchDevice,
     resumeCall,
     discardResumableCall,
   } = useCall();
@@ -56,7 +60,8 @@ const CallManager = () => {
     const handleBeforeUnload = (e) => {
       if (callStatus !== "idle") {
         e.preventDefault();
-        e.returnValue = "¿Seguro que deseas salir o recargar? La llamada se pausará.";
+        e.returnValue =
+          "Are you sure you want to leave or reload? The call will pause.";
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -145,7 +150,7 @@ const CallManager = () => {
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="fixed bottom-6 right-6 z-10005 bg-gray-900/95 backdrop-blur-xl border border-white/20 shadow-2xl rounded-2xl p-4 w-84 text-white pointer-events-auto"
+            className="fixed bottom-6 right-6 z-10005 bg-vgsblack/95 backdrop-blur-xl border border-vgswhite/15 shadow-lg rounded-xl p-4 w-84 max-w-[calc(100vw-1.5rem)] text-vgswhite pointer-events-auto"
           >
             <div className="flex items-center gap-3 mb-2.5">
               <Image
@@ -154,35 +159,35 @@ const CallManager = () => {
                   resumableCall.targetName,
                 )}
                 alt={resumableCall.targetName}
-                className="w-11 h-11 rounded-full object-cover border-2 border-vgsblue"
+                className="w-11 h-11 rounded-full object-cover border-2 border-vgsdarkblue"
               />
               <div className="flex-1 min-w-0">
-                <span className="text-[10px] uppercase font-bold text-vgsblue tracking-wider">
-                  Llamada previa detectada
+                <span className="text-[11px] font-medium text-vgswhite/60">
+                  Previous call detected
                 </span>
-                <h5 className="text-sm font-bold truncate">
-                  {resumableCall.targetName}
+                <h5 className="text-sm font-semibold truncate">
+                  {shortenName(resumableCall.targetName)}
                 </h5>
               </div>
             </div>
-            <p className="text-xs text-white/70 mb-3">
-              Tenías una llamada en curso antes de recargar. ¿Deseas retomarla?
+            <p className="text-xs text-vgswhite/70 mb-3">
+              You had a call in progress before reloading. Resume it?
             </p>
             <div className="flex gap-2">
               <Button
                 variant="none"
                 onClick={resumeCall}
                 icon={faRotateRight}
-                className="flex-1 bg-green-500 hover:bg-green-600 text-white py-2 rounded-xl text-xs font-bold shadow-md transition-all"
+                className="flex-1 bg-green-500 hover:bg-green-600 text-vgswhite py-2 rounded-lg text-xs font-semibold transition-colors"
               >
-                Retomar llamada
+                Resume call
               </Button>
               <Button
                 variant="none"
                 onClick={discardResumableCall}
-                className="bg-white/10 hover:bg-white/20 text-white px-3 py-2 rounded-xl text-xs transition-all"
+                className="bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite px-3 py-2 rounded-lg text-xs transition-colors"
               >
-                Descartar
+                Discard
               </Button>
             </div>
           </motion.div>
@@ -217,15 +222,15 @@ const CallManager = () => {
             transition={{ type: "spring", damping: 25, stiffness: 240 }}
             className={`fixed ${
               isMinimized
-                ? "bottom-6 right-6 z-10003 w-87.5 sm:w-95 h-62.5 sm:h-67.5 rounded-2xl border border-white/20 shadow-2xl overflow-hidden"
+                ? "bottom-6 right-6 z-10003 w-87.5 sm:w-95 max-w-[calc(100vw-1.5rem)] h-62.5 sm:h-67.5 rounded-xl border border-vgswhite/15 shadow-lg overflow-hidden"
                 : "inset-0 z-10002 w-screen h-screen rounded-none"
-            } bg-gray-950 flex flex-col text-white select-none pointer-events-auto overflow-hidden`}
+            } bg-vgsblack flex flex-col text-vgswhite select-none pointer-events-auto overflow-hidden`}
           >
             {/* Header Bar */}
             <header
               className={`px-4 ${
                 isMinimized ? "py-2 cursor-grab active:cursor-grabbing" : "py-3.5"
-              } bg-gray-900/90 backdrop-blur-md border-b border-white/10 flex items-center justify-between shrink-0 z-20`}
+              } bg-vgsblack/90 backdrop-blur-md border-b border-vgswhite/10 flex items-center justify-between shrink-0 z-20`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="relative">
@@ -234,12 +239,12 @@ const CallManager = () => {
                     alt={callerInfo?.name}
                     className={`${
                       isMinimized ? "w-6 h-6" : "w-9 h-9"
-                    } rounded-full object-cover border border-white/20`}
+                    } rounded-full object-cover border border-vgswhite/20`}
                   />
                   <span
                     className={`absolute -bottom-0.5 -right-0.5 ${
                       isMinimized ? "w-2 h-2" : "w-3 h-3"
-                    } rounded-full border-2 border-gray-900 ${
+                    } rounded-full border-2 border-vgsblack ${
                       callStatus === "active"
                         ? "bg-green-500"
                         : "bg-yellow-400 animate-ping"
@@ -248,23 +253,23 @@ const CallManager = () => {
                 </div>
                 <div className="min-w-0">
                   <h4
-                    className={`font-bold text-vgswhite truncate ${
+                    className={`font-semibold text-vgswhite truncate ${
                       isMinimized ? "text-xs max-w-37.5" : "text-sm max-w-50 sm:max-w-md"
                     }`}
                   >
-                    {callerInfo?.name || "Contacto"}
+                    {shortenName(callerInfo?.name) || "Contact"}
                   </h4>
                   {!isMinimized && (
                     <div className="flex items-center gap-2">
                       <span className="text-[11px] text-vgswhite/60">
                         {callStatus === "active"
                           ? isReconnecting
-                            ? "Reconectando señal..."
-                            : "En llamada 1 a 1"
-                          : "Llamando..."}
+                            ? "Reconnecting..."
+                            : "In 1-on-1 call"
+                          : "Calling..."}
                       </span>
                       {callStatus === "active" && !isReconnecting && (
-                        <span className="text-[11px] font-mono text-green-400 font-bold">
+                        <span className="text-[11px] font-mono text-green-400 font-semibold">
                           {formatTimer(callDuration)}
                         </span>
                       )}
@@ -276,7 +281,7 @@ const CallManager = () => {
               {/* Header Actions */}
               <div className="flex items-center gap-2">
                 {isMinimized && callStatus === "active" && (
-                  <span className="text-[11px] font-mono text-green-400 font-bold mr-1">
+                  <span className="text-[11px] font-mono text-green-400 font-semibold mr-1">
                     {formatTimer(callDuration)}
                   </span>
                 )}
@@ -284,34 +289,34 @@ const CallManager = () => {
                   variant="none"
                   onClick={() => setIsMinimized(!isMinimized)}
                   icon={isMinimized ? faWindowMaximize : faWindowMinimize}
-                  className="bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all"
-                  title={isMinimized ? "Maximizar a pantalla completa" : "Minimizar"}
+                  className="bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
+                  title={isMinimized ? "Maximize" : "Minimize"}
                 >
                   <span className="hidden sm:inline">
-                    {isMinimized ? "Maximizar" : "Minimizar"}
+                    {isMinimized ? "Maximize" : "Minimize"}
                   </span>
                 </Button>
               </div>
             </header>
 
             {/* Video Viewport Stage */}
-            <main className="relative flex-1 bg-black flex items-center justify-center overflow-hidden">
+            <main className="relative flex-1 bg-vgsblack flex items-center justify-center overflow-hidden">
               {callStatus === "calling" ? (
-                /* Dialing / Ringing Google Meet Preview */
-                <div className="relative w-full h-full flex flex-col items-center justify-center bg-radial from-gray-900 to-gray-950 p-4">
+                /* Dialing / Ringing preview */
+                <div className="relative w-full h-full flex flex-col items-center justify-center bg-vgsblack p-4">
                   {callType === "video" && stream && (
                     <video
                       ref={callingPreviewVideoRef}
                       autoPlay
                       playsInline
                       muted
-                      className="absolute inset-0 w-full h-full object-cover transform -scale-x-100 opacity-20 filter blur-sm"
+                      className="absolute inset-0 w-full h-full object-cover -scale-x-100 opacity-20 blur-sm"
                     />
                   )}
 
                   <div className="relative z-10 flex flex-col items-center max-w-sm text-center">
                     <div className="relative mb-4">
-                      <div className="absolute inset-0 rounded-full bg-vgsblue/30 animate-ping" />
+                      <div className="absolute inset-0 rounded-full bg-vgsdarkblue/30 animate-ping" />
                       <Image
                         src={api.getFileUrl(
                           callerInfo?.avatar,
@@ -320,23 +325,23 @@ const CallManager = () => {
                         alt={callerInfo?.name}
                         className={`${
                           isMinimized ? "w-16 h-16" : "w-28 h-28 sm:w-36 sm:h-36"
-                        } rounded-full object-cover border-4 border-vgsblue shadow-2xl relative z-10`}
+                        } rounded-full object-cover border-4 border-vgsdarkblue relative z-10`}
                       />
                     </div>
 
-                    <span className="text-xs uppercase font-bold text-vgsblue tracking-widest mb-1">
-                      {callType === "video" ? "Videollamada" : "Llamada de voz"}
+                    <span className="text-xs font-medium text-vgswhite/70 mb-1">
+                      {callType === "video" ? "Video call" : "Voice call"}
                     </span>
                     <h2
                       className={`${
                         isMinimized ? "text-base" : "text-2xl"
-                      } font-extrabold text-white mb-1`}
+                      } font-semibold text-vgswhite mb-1`}
                     >
-                      {callerInfo?.name || "Contacto"}
+                      {shortenName(callerInfo?.name) || "Contact"}
                     </h2>
-                    <p className="text-xs text-white/70 flex items-center gap-2 mb-4">
+                    <p className="text-xs text-vgswhite/70 flex items-center gap-2 mb-4">
                       <span className="w-2 h-2 rounded-full bg-yellow-400 animate-ping" />
-                      Esperando respuesta...
+                      Waiting for answer...
                     </p>
                   </div>
                 </div>
@@ -349,9 +354,9 @@ const CallManager = () => {
                     autoPlay
                     playsInline
                     muted={true}
-                    onLoadedMetadata={() => remoteVideoRef.current?.play().catch(() => {})} 
+                    onLoadedMetadata={() => remoteVideoRef.current?.play().catch(() => {})}
                     className={`w-full h-full ${
-                      isMinimized ? "object-cover" : "object-contain bg-black"
+                      isMinimized ? "object-cover" : "object-contain bg-vgsblack"
                     } ${hasRemoteVideo ? "block" : "hidden"}`}
                   />
 
@@ -362,7 +367,7 @@ const CallManager = () => {
                         <div
                           className={`${
                             isMinimized ? "w-16 h-16" : "w-32 h-32 sm:w-40 sm:h-40"
-                          } rounded-full bg-linear-to-br from-gray-800 to-gray-900 border-4 border-white/10 shadow-2xl flex items-center justify-center overflow-hidden`}
+                          } rounded-full bg-vgswhite/5 border-4 border-vgswhite/10 flex items-center justify-center overflow-hidden`}
                         >
                           <Image
                             src={api.getFileUrl(
@@ -377,15 +382,15 @@ const CallManager = () => {
                       <h3
                         className={`${
                           isMinimized ? "text-sm" : "text-xl sm:text-2xl"
-                        } font-bold text-white mb-1`}
+                        } font-semibold text-vgswhite mb-1`}
                       >
-                        {callerInfo?.name || "Contacto"}
+                        {shortenName(callerInfo?.name) || "Contact"}
                       </h3>
                       {!isMinimized && (
-                        <span className="text-xs sm:text-sm text-white/50">
+                        <span className="text-xs sm:text-sm text-vgswhite/50">
                           {callType === "audio"
-                            ? "Llamada de voz en curso"
-                            : "Cámara desactivada"}
+                            ? "Voice call in progress"
+                            : "Camera off"}
                         </span>
                       )}
                     </div>
@@ -393,13 +398,13 @@ const CallManager = () => {
 
                   {/* Reconnecting Overlay */}
                   {isReconnecting && (
-                    <div className="absolute inset-0 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center z-30 p-4">
+                    <div className="absolute inset-0 bg-vgsblack/80 backdrop-blur-md flex flex-col items-center justify-center z-30 p-4">
                       <div className="w-10 h-10 rounded-full border-4 border-yellow-400 border-t-transparent animate-spin mb-3" />
-                      <h4 className="text-base font-bold text-white mb-1">
-                        Reconectando...
+                      <h4 className="text-base font-semibold text-vgswhite mb-1">
+                        Reconnecting...
                       </h4>
-                      <p className="text-xs text-white/60 text-center max-w-xs">
-                        Sincronizando señal con el otro usuario.
+                      <p className="text-xs text-vgswhite/60 text-center max-w-xs">
+                        Syncing connection with the other user.
                       </p>
                     </div>
                   )}
@@ -410,9 +415,9 @@ const CallManager = () => {
                       layout
                       className={`absolute ${
                         isMinimized
-                          ? "bottom-2 right-2 w-24 aspect-video rounded-xl"
-                          : "bottom-24 sm:bottom-28 right-5 sm:right-8 z-20 w-36 sm:w-56 aspect-video rounded-2xl"
-                      } bg-gray-900 overflow-hidden border-2 border-white/20 shadow-2xl group`}
+                          ? "bottom-2 right-2 w-24 aspect-video rounded-lg"
+                          : "bottom-24 sm:bottom-28 right-5 sm:right-8 z-20 w-36 sm:w-56 aspect-video rounded-xl"
+                      } bg-vgsblack overflow-hidden border-2 border-vgswhite/20 shadow-lg group`}
                     >
                       {hasLocalVideo ? (
                         <video
@@ -422,39 +427,37 @@ const CallManager = () => {
                           muted
                           className={`w-full h-full ${
                             isScreenSharing
-                              ? "object-contain bg-black"
-                              : "object-cover transform -scale-x-100"
+                              ? "object-contain bg-vgsblack"
+                              : "object-cover -scale-x-100"
                           }`}
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-gray-900 p-1.5 text-center">
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-vgsblack p-1.5 text-center">
                           <Image
                             src={api.getFileUrl(
                               user?.profile_picture,
                               user?.nombre,
                             )}
-                            alt={user?.nombre || "Tú"}
-                            className="w-7 h-7 rounded-full object-cover mb-1 border border-white/20"
+                            alt={user?.nombre || "You"}
+                            className="w-7 h-7 rounded-full object-cover mb-1 border border-vgswhite/20"
                           />
-                          <span className="text-[9px] text-white/60">
-                            Off
-                          </span>
+                          <span className="text-[9px] text-vgswhite/60">Off</span>
                         </div>
                       )}
 
-                      <div className="absolute bottom-1.5 left-2 bg-black/60 backdrop-blur-sm px-1.5 py-0.5 rounded text-[9px] font-semibold text-white/90 flex items-center gap-1">
+                      <div className="absolute bottom-1.5 left-2 bg-vgsblack/60 backdrop-blur-sm px-1.5 py-0.5 rounded text-[9px] font-medium text-vgswhite/90 flex items-center gap-1">
                         {isMuted && (
                           <FontAwesomeIcon
                             icon={faMicrophoneSlash}
-                            className="text-red-400 text-[8px]"
+                            className="text-vgsred text-[8px]"
                           />
                         )}
-                        <span>Tú</span>
+                        <span>You</span>
                       </div>
 
                       {isScreenSharing && (
-                        <span className="absolute top-1 right-1 bg-blue-600 text-white text-[8px] font-bold px-1.5 py-0.5 rounded">
-                          Pantalla
+                        <span className="absolute top-1 right-1 bg-vgsdarkblue text-vgswhite text-[8px] font-semibold px-1.5 py-0.5 rounded">
+                          Screen
                         </span>
                       )}
                     </motion.div>
@@ -475,6 +478,10 @@ const CallManager = () => {
               handleToggleScreenShare={handleToggleScreenShare}
               isScreenSharing={isScreenSharing}
               endCall={endCall}
+              availableDevices={availableDevices}
+              selectedDevices={selectedDevices}
+              onSwitchDevice={switchDevice}
+              onRefreshDevices={refreshDevices}
             />
 
           </motion.div>

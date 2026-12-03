@@ -24,7 +24,7 @@ import api from "../../services/api";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useEvents } from "../../contexts/EventsContext";
 import { useMeeting } from "../../contexts/MeetingContext";
-import { formatDateTime } from "../../utils/formatters";
+import { formatDateTime, shortenName } from "../../utils/formatters";
 import { popIn } from "../common/animations";
 
 const backdropVariants = {
@@ -217,7 +217,7 @@ const EventDetailModal = ({
           initial="hidden"
           animate="visible"
           exit="exit"
-          className="relative bg-vgswhite rounded-2xl shadow-[0_12px_40px_rgb(12,34,75,0.1)] border border-vgsgray/20 w-full max-w-3xl overflow-hidden z-10 my-8 flex flex-col max-h-[90vh]"
+          className="relative bg-vgswhite rounded-xl shadow-[0_12px_40px_rgb(12,34,75,0.1)] border border-vgsgray/20 w-full max-w-3xl overflow-hidden z-10 my-8 flex flex-col max-h-[90vh]"
         >
           <div className="bg-vgsdarkblue px-6 py-4 flex justify-between items-center text-vgswhite shrink-0">
             <div className="flex items-center gap-2.5">
@@ -254,15 +254,15 @@ const EventDetailModal = ({
                 {/* Stats Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="bg-vgsgray/5 border border-vgsgray/20 rounded-xl p-3 text-center">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-vgsgray block">
-                      Total Invited
+                    <span className="text-[10px] font-semibold text-vgsgray block">
+                      Total invited
                     </span>
                     <span className="text-2xl font-bold text-vgsblack mt-1 inline-block">
                       {stats.total_invited}
                     </span>
                   </div>
                   <div className="bg-green-50 border border-green-200 rounded-xl p-3 text-center">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-green-700 block">
+                    <span className="text-[10px] font-semibold text-green-700 block">
                       Attended
                     </span>
                     <span className="text-2xl font-bold text-green-700 mt-1 inline-block">
@@ -270,7 +270,7 @@ const EventDetailModal = ({
                     </span>
                   </div>
                   <div className="bg-vgsred/5 border border-vgsred/20 rounded-xl p-3 text-center">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-vgsred block">
+                    <span className="text-[10px] font-semibold text-vgsred block">
                       Absent
                     </span>
                     <span className="text-2xl font-bold text-vgsred mt-1 inline-block">
@@ -278,7 +278,7 @@ const EventDetailModal = ({
                     </span>
                   </div>
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">
+                    <span className="text-[10px] font-semibold text-amber-800 block">
                       Pending
                     </span>
                     <span className="text-2xl font-bold text-amber-800 mt-1 inline-block">
@@ -289,7 +289,7 @@ const EventDetailModal = ({
 
                 {/* Meeting Room Card */}
                 {(eventData?.has_meeting || eventData?.meeting_code) && (
-                  <div className="bg-linear-to-r from-vgsdarkblue/5 to-vgswhite border border-vgsdarkblue/20 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="bg-vgsdarkblue/5 border border-vgsdarkblue/20 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-11 h-11 rounded-xl bg-vgsdarkblue text-white flex items-center justify-center shrink-0">
                         <FontAwesomeIcon
@@ -416,11 +416,11 @@ const EventDetailModal = ({
                         variant="green"
                         size="xs"
                         icon={faSave}
-                        animation="shrink gradient"
+                        animation="shrink"
                         disabled={savingBulk}
                         onClick={handleSaveBulk}
                       >
-                        {savingBulk ? "Saving..." : "Save Attendance"}
+                        {savingBulk ? "Saving..." : "Save attendance"}
                       </Button>
                     )}
                   </div>
@@ -502,7 +502,7 @@ const EventDetailModal = ({
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <p className="text-xs font-bold text-vgsblack truncate">
-                                    {p.name}
+                                    {shortenName(p.name)}
                                   </p>
                                   {p.is_organizer && (
                                     <Badge
