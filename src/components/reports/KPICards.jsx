@@ -38,6 +38,10 @@ const KPICards = ({ chartData, data, isSingleUser = false }) => {
 
     return [
       {
+        label: "Team worked hours",
+        val: `${sumOf(effectiveData, "Worked Hours").toFixed(1)}h`,
+      },
+      {
         label: "Avg overrate",
         val: formatAxisValue(totalOver / effectiveData.length) || "No overrate",
       },
@@ -53,7 +57,11 @@ const KPICards = ({ chartData, data, isSingleUser = false }) => {
   if (!items) return null;
 
   return (
-    <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div
+      className={`mb-6 grid grid-cols-2 gap-4 ${
+        items.length >= 4 ? "lg:grid-cols-4" : "sm:grid-cols-3"
+      }`}
+    >
       {items.map((item) => (
         <Card key={item.label} className="p-5!">
           <p className="text-sm text-vgsblack/60">{item.label}</p>

@@ -322,6 +322,7 @@ class ApiService {
           startDate: filters.startDate,
           endDate: filters.endDate,
           userId: filters.userId,
+          status: filters.status || null,
           workgroupId: this.getActiveGroupId(),
         }),
       });
