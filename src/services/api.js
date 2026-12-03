@@ -265,7 +265,7 @@ class ApiService {
   async toggleMuteChat(token, contactId, isMuted) {
     return this.post(
       "chat/mute",
-      { contact_id: contactId, is_muted: isMuted ? 1 : 0 },
+      { contact_id: contactId, is_muted: Boolean(isMuted) },
       token,
     );
   }
