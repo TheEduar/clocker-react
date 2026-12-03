@@ -108,7 +108,7 @@ export const useChatThread = (token, currentUser, filters) => {
   const toggleMute = useCallback(async () => {
     if (!selectedContact) return;
     const next = !selectedContact.is_muted;
-    const res = await api.toggleMuteChat(token, selectedContact.id, next ? 1 : 0);
+    const res = await api.toggleMuteChat(token, selectedContact.id, next);
     if (res.success) {
       setSelectedContact((prev) => ({ ...prev, is_muted: next }));
       loadContacts();
