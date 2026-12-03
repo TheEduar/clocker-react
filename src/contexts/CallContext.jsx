@@ -36,6 +36,7 @@ export const CallProvider = ({ children }) => {
   const [streamVersion, setStreamVersion] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isCamOff, setIsCamOff] = useState(false);
+  const [remoteCamOff, setRemoteCamOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [availableDevices, setAvailableDevices] = useState({
@@ -207,6 +208,7 @@ export const CallProvider = ({ children }) => {
       setIsScreenSharing(false);
       setIsMuted(false);
       setIsCamOff(false);
+      setRemoteCamOff(false);
       setIsReconnecting(false);
       setCallStatus("idle");
       setCallerInfo(null);
@@ -870,6 +872,12 @@ export const CallProvider = ({ children }) => {
       }
     };
 
+    // 1-on-1 room: any peer media change is the other participant.
+    const handlePeerMediaChanged = ({ is_video_off }) => {
+      if (callStatusRef.current !== "active") return;
+      if (is_video_off !== undefined) setRemoteCamOff(is_video_off);
+    };
+
     const handleMeetingPeerLeft = ({ socket_id }) => {
       if (!activeCallRoomIdRef.current || callStatusRef.current !== "active") return;
       console.log("[CallContext] Peer left room:", socket_id);
@@ -927,6 +935,7 @@ export const CallProvider = ({ children }) => {
     socket.on("meeting_signal_offer", handleSignalOffer);
     socket.on("meeting_signal_answer", handleSignalAnswer);
     socket.on("meeting_signal_ice", handleSignalIce);
+    socket.on("meeting_peer_media_changed", handlePeerMediaChanged);
     socket.on("meeting_peer_left", handleMeetingPeerLeft);
 
     return () => {
@@ -942,6 +951,7 @@ export const CallProvider = ({ children }) => {
       socket.off("meeting_signal_offer", handleSignalOffer);
       socket.off("meeting_signal_answer", handleSignalAnswer);
       socket.off("meeting_signal_ice", handleSignalIce);
+      socket.off("meeting_peer_media_changed", handlePeerMediaChanged);
       socket.off("meeting_peer_left", handleMeetingPeerLeft);
     };
   }, [
@@ -965,6 +975,7 @@ export const CallProvider = ({ children }) => {
         streamVersion,
         isMuted,
         isCamOff,
+        remoteCamOff,
         isScreenSharing,
         isReconnecting,
         availableDevices,
