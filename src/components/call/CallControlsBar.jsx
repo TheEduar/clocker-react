@@ -8,6 +8,7 @@ import {
   faVideoSlash,
   faDisplay,
 } from "@fortawesome/free-solid-svg-icons";
+import DeviceMenu from "../events/meeting/DeviceMenu";
 
 const CallControlsBar = ({
   isMinimized,
@@ -20,80 +21,87 @@ const CallControlsBar = ({
   handleToggleScreenShare,
   isScreenSharing,
   endCall,
+  availableDevices,
+  selectedDevices,
+  onSwitchDevice,
+  onRefreshDevices,
 }) => {
+  const circle = isMinimized
+    ? "w-9 h-9 text-xs"
+    : "w-12 h-12 sm:w-14 sm:h-14 text-base sm:text-lg";
+
   return (
     <footer
       className={`${
-        isMinimized
-          ? "p-2 bg-gray-900/95 border-t border-white/10"
-          : "p-4 sm:p-6"
+        isMinimized ? "p-2 bg-vgsblack/95 border-t border-vgswhite/10" : "p-4 sm:p-6"
       } flex justify-center items-center shrink-0 z-20`}
     >
       <div
-        className={`${
+        className={
           isMinimized
             ? "flex items-center gap-3"
-            : "bg-gray-900/95 backdrop-blur-xl border border-white/15 px-6 sm:px-8 py-3 rounded-full shadow-2xl flex items-center gap-3 sm:gap-5"
-        }`}
+            : "bg-vgsblack/95 backdrop-blur-xl border border-vgswhite/15 px-6 sm:px-8 py-3 rounded-full shadow-lg flex items-center gap-3 sm:gap-5"
+        }
       >
-        {/* Microphone Toggle */}
+        {/* Microphone */}
         <button
           type="button"
           onClick={toggleMute}
-          className={`${
-            isMinimized
-              ? "w-9 h-9 text-xs"
-              : "w-12 h-12 sm:w-14 sm:h-14 text-base sm:text-lg"
-          } rounded-full flex items-center justify-center transition-all active:scale-95 ${
+          className={`${circle} rounded-full flex items-center justify-center transition-colors active:scale-95 ${
             isMuted
-              ? "bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/30"
-              : "bg-white/10 hover:bg-white/20 text-white"
+              ? "bg-vgsred hover:bg-vgsred/90 text-vgswhite"
+              : "bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite"
           }`}
-          title={isMuted ? "Activar micrófono" : "Silenciar micrófono"}
+          title={isMuted ? "Unmute microphone" : "Mute microphone"}
         >
           <FontAwesomeIcon icon={isMuted ? faMicrophoneSlash : faMicrophone} />
         </button>
 
-        {/* Camera Toggle (Video Calls only) */}
+        {/* Camera (video calls only) */}
         {callType === "video" && (
           <button
             type="button"
             onClick={toggleVideo}
-            className={`${
-              isMinimized
-                ? "w-9 h-9 text-xs"
-                : "w-12 h-12 sm:w-14 sm:h-14 text-base sm:text-lg"
-            } rounded-full flex items-center justify-center transition-all active:scale-95 ${
+            className={`${circle} rounded-full flex items-center justify-center transition-colors active:scale-95 ${
               isCamOff
-                ? "bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/30"
-                : "bg-white/10 hover:bg-white/20 text-white"
+                ? "bg-vgsred hover:bg-vgsred/90 text-vgswhite"
+                : "bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite"
             }`}
-            title={isCamOff ? "Activar cámara" : "Apagar cámara"}
+            title={isCamOff ? "Turn on camera" : "Turn off camera"}
           >
             <FontAwesomeIcon icon={isCamOff ? faVideoSlash : faVideo} />
           </button>
         )}
 
-        {/* Screen Sharing Toggle (Active Video Calls only, hidden when minimized) */}
+        {/* Screen share (active video calls only, hidden when minimized) */}
         {callType === "video" && callStatus === "active" && !isMinimized && (
           <button
             type="button"
             onClick={handleToggleScreenShare}
-            className="w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-base sm:text-lg transition-all active:scale-95 bg-white/10 hover:bg-white/20 text-white"
-            title={
+            className={`${circle} rounded-full flex items-center justify-center transition-colors active:scale-95 ${
               isScreenSharing
-                ? "Detener compartir pantalla"
-                : "Compartir tu pantalla"
-            }
+                ? "bg-vgsdarkblue text-vgswhite"
+                : "bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite"
+            }`}
+            title={isScreenSharing ? "Stop sharing screen" : "Share your screen"}
           >
-            <FontAwesomeIcon
-              icon={faDisplay}
-              className={isScreenSharing ? "text-blue-400" : "text-white"}
-            />
+            <FontAwesomeIcon icon={faDisplay} />
           </button>
         )}
 
-        {/* Hang Up Button (Colgar) */}
+        {/* Device selector (active calls, hidden when minimized) */}
+        {callStatus === "active" && !isMinimized && (
+          <DeviceMenu
+            availableDevices={availableDevices}
+            selectedDevices={selectedDevices}
+            onSwitch={onSwitchDevice}
+            onRefresh={onRefreshDevices}
+            showCamera={callType === "video"}
+            buttonClass={`${circle} rounded-full flex items-center justify-center bg-vgswhite/10 hover:bg-vgswhite/20 text-vgswhite transition-colors active:scale-95`}
+          />
+        )}
+
+        {/* Hang up */}
         <button
           type="button"
           onClick={endCall}
@@ -101,11 +109,11 @@ const CallControlsBar = ({
             isMinimized
               ? "w-9 h-9 rounded-full text-xs"
               : "h-12 sm:h-14 px-6 sm:px-8 rounded-full text-sm sm:text-base gap-2.5"
-          } bg-red-600 hover:bg-red-700 text-white font-bold flex items-center justify-center shadow-xl shadow-red-600/40 active:scale-95 transition-all`}
-          title="Finalizar la llamada"
+          } bg-vgsred hover:bg-vgsred/90 text-vgswhite font-semibold flex items-center justify-center active:scale-95 transition-colors`}
+          title="End call"
         >
           <FontAwesomeIcon icon={faPhoneSlash} />
-          {!isMinimized && <span className="hidden sm:inline">Colgar</span>}
+          {!isMinimized && <span className="hidden sm:inline">Hang up</span>}
         </button>
       </div>
     </footer>

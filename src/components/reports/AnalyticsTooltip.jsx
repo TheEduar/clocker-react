@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import { tooltipVariants } from "../common/animations";
 import StatusBadge from "../common/StatusBadge";
-import { formatDuration } from "../../utils/formatters.js";
+import { formatDuration, shortenName } from "../../utils/formatters.js";
 
 const AnalyticsTooltip = ({ payload, active, label, isPayroll = false }) => {
   if (!active || !payload?.length) return null;
@@ -17,7 +17,7 @@ const AnalyticsTooltip = ({ payload, active, label, isPayroll = false }) => {
     >
       <div className="border-b border-vgsgray/20 pb-1 mb-1">
         <p className="text-[10px] font-bold text-vgsblack uppercase tracking-tight">
-          {data.fullName || label}
+          {shortenName(data.fullName) || label}
         </p>
         {data.dateLabel && (
           <p className="text-[9px] text-vgsgray">{data.dateLabel}</p>

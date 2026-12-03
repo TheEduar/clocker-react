@@ -1,6 +1,6 @@
 // src/components/events/EventFormModal.jsx
 import { useState, useEffect, useCallback, memo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import {
   faCalendarPlus,
   faEdit,
@@ -26,7 +26,7 @@ import Image from "../common/Image";
 import api from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
-import { toInputDateTime, toIsoDateTime } from "../../utils/formatters";
+import { toInputDateTime, toIsoDateTime, shortenName } from "../../utils/formatters";
 
 
 /**
@@ -255,7 +255,7 @@ const EventAudienceSelector = memo(
                           alt={u.nombre}
                           className="w-6 h-6 rounded-full object-cover shrink-0"
                         />
-                        <span className="text-vgsblack">{u.nombre}</span>
+                        <span className="text-vgsblack">{shortenName(u.nombre)}</span>
                         <span className="text-vgsgray text-[10px]">
                           ({u.cedula})
                         </span>
@@ -357,8 +357,8 @@ const EventMeetingConfig = memo(
 
             {/* Room Type */}
             <div>
-              <label className="block text-xs font-bold text-vgsblack uppercase tracking-wider mb-2">
-                Room Type
+              <label className="block text-xs font-medium text-vgsblack mb-2">
+                Room type
               </label>
               <div className="grid grid-cols-2 gap-3">
                 {[
@@ -468,6 +468,7 @@ const EventFormModal = ({
 
   const { addNotification } = useNotification();
   const isEditing = !!initialData?.id;
+  const dragControls = useDragControls();
 
   const [loading, setLoading] = useState(false);
   const [types, setTypes] = useState([]);
@@ -748,6 +749,8 @@ const EventFormModal = ({
 
           <motion.div
             drag
+            dragControls={dragControls}
+            dragListener={false}
             dragMomentum={false}
             dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
             dragElastic={0.1}
@@ -763,7 +766,10 @@ const EventFormModal = ({
             `}
           >
             {/* Header (Drag Handle) */}
-            <header className="drag-handle cursor-grab active:cursor-grabbing p-6 bg-vgswhite flex items-center gap-4">
+            <header
+              onPointerDown={(e) => dragControls.start(e)}
+              className="drag-handle cursor-grab active:cursor-grabbing p-6 bg-vgswhite flex items-center gap-4"
+            >
               <div
                 className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 text-vgswhite ${
                   isEditing ? "bg-vgsdarkblue" : "bg-vgsred"
@@ -775,10 +781,10 @@ const EventFormModal = ({
                 />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-lg font-bold text-vgsblack leading-none truncate">
-                  {isEditing ? "Edit Event" : "Schedule Event"}
+                <h3 className="text-lg font-semibold text-vgsblack leading-none truncate">
+                  {isEditing ? "Edit event" : "Schedule event"}
                 </h3>
-                <p className="text-[10px] text-vgsgray uppercase font-bold tracking-widest mt-1 truncate">
+                <p className="text-[11px] text-vgsgray mt-1 truncate">
                   Workspace: {currentGroupName || "General"}
                 </p>
               </div>

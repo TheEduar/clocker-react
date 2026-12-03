@@ -45,6 +45,7 @@ import {
   formatAxisValue,
   getFirstName,
 } from "../reports/analyticsConfig";
+import { shortenName } from "../../utils/formatters";
 import ScrollableChartContainer from "../reports/ScrollableChartContainer";
 import EmptyChartState from "../reports/EmptyChartState";
 import CustomTooltip from "../reports/AnalyticsTooltip";
@@ -264,7 +265,7 @@ const ReportsPanel = ({ token }) => {
               <option value="">All Users</option>
               {usersData?.users?.map((u) => (
                 <option key={u.user_id} value={u.user_id}>
-                  {u.nombre}
+                  {shortenName(u.nombre)}
                 </option>
               ))}
             </Input>

@@ -1,6 +1,7 @@
-// src/components/admin/NotificationPanel.jsx
+// src/components/admin/NotificationsPanel.jsx
 import { useState, memo, useCallback } from "react";
 import { motion } from "framer-motion";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faPaperPlane,
   faBell,
@@ -10,12 +11,13 @@ import {
   faExclamationCircle,
   faComments,
   faRobot,
-  faPaintBrush,
   faEye,
+  faInbox,
 } from "@fortawesome/free-solid-svg-icons";
 import Card from "../common/Card";
 import Button from "../common/Button";
 import Badge from "../common/Badge";
+import SectionTitle from "../common/SectionTitle";
 import Input from "../common/Input";
 import Toast from "../common/Toast";
 import ConfirmationBox from "../common/ConfirmationBox";
@@ -60,20 +62,24 @@ const NOTIFICATION_TYPES = [
     icon: faComments,
     color: "text-vgsdarkblue",
   },
-  { id: "ai", label: "Clocker IA", icon: faRobot, color: "text-vgsblack" },
+  { id: "ai", label: "Clocker IA", icon: faRobot, color: "text-vgspurple" },
 ];
+
+// Presence dot color per notification type, mirroring the toast palette.
+const TYPE_DOT = {
+  info: "bg-vgsgray",
+  success: "bg-vgsblack",
+  warning: "bg-orange-500",
+  error: "bg-vgsred",
+  chat: "bg-vgsdarkblue",
+  ai: "bg-vgspurple",
+  loading: "bg-vgsdarkblue",
+};
 
 const TypeSelector = memo(({ selectedType, onSelect }) => (
   <fieldset className="space-y-4">
-    <legend className="w-full">
-      <Badge
-        icon={faPaintBrush}
-        variant="gray"
-        size="md"
-        className="w-full mb-5 flex justify-start"
-      >
-        Style / Type
-      </Badge>
+    <legend className="mb-4 block text-sm font-medium text-vgsblack">
+      Notification type
     </legend>
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup">
       {NOTIFICATION_TYPES.map((t) => {
@@ -87,8 +93,8 @@ const TypeSelector = memo(({ selectedType, onSelect }) => (
             aria-checked={isSelected}
             className={`p-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-y-2 text-center focus:outline-none focus:ring-2 focus:ring-vgsgray/20 ${
               isSelected
-                ? "border-vgsgray shadow-inner bg-white"
-                : "border-transparent bg-gray-50 hover:bg-gray-100"
+                ? "border-vgsgray bg-vgswhite shadow-inner"
+                : "border-transparent bg-vgsgray/10 hover:bg-vgsgray/20"
             }`}
           >
             <Badge
@@ -98,7 +104,7 @@ const TypeSelector = memo(({ selectedType, onSelect }) => (
               iconSize="xl"
               className={`text-lg transition-colors ${isSelected ? t.color : "text-vgsblack/50"}`}
             >
-              <span className="text-[10px] font-bold uppercase tracking-tighter block mt-1">
+              <span className="text-[11px] font-medium block mt-1">
                 {t.label}
               </span>
             </Badge>
@@ -110,7 +116,8 @@ const TypeSelector = memo(({ selectedType, onSelect }) => (
 ));
 
 const NotificationsPanel = ({ token }) => {
-  const { addNotification, showLoading, hideLoading } = useNotification();
+  const { addNotification, showLoading, hideLoading, notifications } =
+    useNotification();
 
   const [loading, setLoading] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -181,10 +188,9 @@ const NotificationsPanel = ({ token }) => {
       >
         <motion.section variants={slideInLeft}>
           <Card>
-            <header className="flex items-center gap-3 mb-6">
-              <Badge icon={faBell} variant="red" size="lg">
-                Global Notifications
-              </Badge>
+            <header className="mb-6 flex items-center gap-2.5">
+              <FontAwesomeIcon icon={faBell} className="text-vgsred" />
+              <SectionTitle>Global notifications</SectionTitle>
             </header>
 
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -211,9 +217,9 @@ const NotificationsPanel = ({ token }) => {
               <Button
                 type="submit"
                 variant="red"
-                animation="shrink gradient"
+                animation="shrink"
                 icon={faPaperPlane}
-                className="w-full py-4"
+                className="w-full py-3"
                 disabled={loading}
               >
                 {loading ? "Processing..." : "Notify Everyone"}
@@ -226,24 +232,16 @@ const NotificationsPanel = ({ token }) => {
           variants={slideInRight}
           className="flex flex-col gap-4"
         >
-          <header>
-            <Badge
-              icon={faEye}
-              variant="gray"
-              size="md"
-              className="w-full flex justify-start"
-            >
-              Live Preview
-            </Badge>
+          <header className="flex items-center gap-2.5">
+            <FontAwesomeIcon icon={faEye} className="text-vgsgray" />
+            <SectionTitle>Live preview</SectionTitle>
           </header>
 
-          <article className="bg-gray-100 rounded-2xl p-8 border-2 border-dashed border-vgsgray/30 flex items-center justify-center min-h-87.5 relative overflow-hidden">
-            <div className="absolute inset-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] bg-size-[16px_16px] opacity-50"></div>
-
-            <div className="relative z-10 w-full flex justify-center">
+          <article className="flex min-h-87.5 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-vgsgray/40 bg-vgsgray/10 p-8">
+            <div className="w-full flex justify-center">
               {!formData.title && !formData.content ? (
-                <p className="text-vgsgray/40 italic text-sm">
-                  Preview will appear here...
+                <p className="text-vgsgray text-sm">
+                  Your notification preview appears here
                 </p>
               ) : (
                 <Toast
@@ -256,17 +254,54 @@ const NotificationsPanel = ({ token }) => {
               )}
             </div>
           </article>
+
+          <header className="flex items-center gap-2.5">
+            <FontAwesomeIcon icon={faInbox} className="text-vgsgray" />
+            <SectionTitle>Recent notifications</SectionTitle>
+          </header>
+
+          <div className="max-h-72 divide-y divide-vgsgray/20 overflow-y-auto rounded-xl border border-vgsgray/30 bg-vgswhite shadow-xs">
+            {notifications.length === 0 ? (
+              <p className="p-6 text-center text-sm text-vgsgray">
+                No notifications yet
+              </p>
+            ) : (
+              notifications.map((n) => (
+                <div key={n.id} className="flex items-start gap-3 p-3">
+                  <span
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                      TYPE_DOT[n.type] || TYPE_DOT.info
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-vgsblack">
+                      {n.title}
+                    </p>
+                    <p className="line-clamp-2 text-xs text-vgsgray">
+                      {n.message}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[10px] text-vgsgray tabular-nums">
+                    {new Date(n.date).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
         </motion.aside>
       </motion.main>
 
-      {/* Confirmacion */}
+      {/* Confirmation */}
       <ConfirmationBox
         isOpen={isConfirmOpen}
         onClose={() => setIsConfirmOpen(false)}
         onConfirm={handleConfirmBroadcast}
         loading={loading}
         title="Send Global Notification"
-        description=" This action cannot be undone."
+        description="This action cannot be undone."
         description2="You will send a real-time notification to ALL users."
         confirmText="Yes, Broadcast Now"
         cancelText="Cancel"

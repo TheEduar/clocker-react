@@ -10,7 +10,7 @@ const StatusBadge = ({ status, className = "" }) => {
   const config = STATUS_CONFIG[normalizedStatus] || STATUS_CONFIG.default;
   return (
     <div
-      className={`px-3 py-1 rounded-full text-[10px] font-bold border ${config.classes} tracking-wider flex items-center gap-2 w-fit shadow-sm uppercase ${className}`}
+      className={`px-3 py-1 rounded-full text-xs font-medium border ${config.classes} flex items-center gap-2 w-fit ${className}`}
     >
       <FontAwesomeIcon icon={config.icon} />
       <span>{config.label}</span>

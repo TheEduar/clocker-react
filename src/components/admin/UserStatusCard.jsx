@@ -1,50 +1,48 @@
 // src/components/admin/UserStatusCard.jsx
 import { memo } from "react";
 import { motion } from "framer-motion";
-import Card from "../common/Card";
-import StatusBadge from "../common/StatusBadge";
-import Image from "../common/Image";
 import api from "../../services/api";
+import Card from "../common/Card";
+import Image from "../common/Image";
+import StatusBadge from "../common/StatusBadge";
+import { shortenName } from "../../utils/formatters";
 import { gridItemVariants } from "../common/animations";
 
 const UserStatusCard = memo(({ user, onClick }) => {
-  const formattedActivity = user.last_update
-    ? new Date(user.last_update).toLocaleTimeString([], {
+  const activity = user.last_update
+    ? `Last activity ${new Date(user.last_update).toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
-      })
-    : null;
+      })}`
+    : "No recent activity";
 
   return (
-    <motion.li
-      variants={gridItemVariants}
-      onClick={() => onClick(user)}
-      className="cursor-pointer group list-none h-full"
-    >
-      <Card className="transition-all transform hover:-translate-y-1 h-full">
-        <article className="flex flex-col h-full justify-center">
-          <header className="flex justify-between items-start">
-            <div className="flex items-center gap-3 w-full">
-              <Image
-                src={api.getFileUrl(user.profile_picture, user.nombre)}
-                alt={`Avatar de ${user.nombre}`}
-                className="w-12 h-12 rounded-full border-2 border-vgsgray/30 shadow-sm object-cover group-hover:border-vgsred transition-colors"
-              />
-              <div>
-                <p className="font-bold text-vgsblack leading-none text-wrap capitalize group-hover:text-vgsred transition-colors">
-                  {user.nombre}
-                </p>
-                {formattedActivity && (
-                  <p className="text-[10px] text-vgsgray font-medium">
-                    Last activity: <time>{formattedActivity}</time>
-                  </p>
-                )}
-              </div>
-              <StatusBadge status={user.current_status} className="ml-auto" />
+    <motion.li variants={gridItemVariants} className="h-full list-none">
+      <button
+        type="button"
+        onClick={() => onClick(user)}
+        className="group h-full w-full cursor-pointer rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-vgsdarkblue/40"
+      >
+        <Card className="h-full transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-px hover:shadow-md">
+          <div className="flex h-full items-center gap-3">
+            <Image
+              src={api.getFileUrl(user.profile_picture, user.nombre)}
+              alt={user.nombre}
+              className="h-12 w-12 rounded-full border border-vgsblack/[0.08] object-cover transition-colors group-hover:border-vgsred"
+            />
+            <div className="min-w-0">
+              <p
+                title={user.nombre}
+                className="truncate font-medium capitalize text-vgsblack transition-colors group-hover:text-vgsred"
+              >
+                {shortenName(user.nombre)}
+              </p>
+              <p className="truncate text-xs text-vgsblack/60">{activity}</p>
             </div>
-          </header>
-        </article>
-      </Card>
+            <StatusBadge status={user.current_status} className="ml-auto shrink-0" />
+          </div>
+        </Card>
+      </button>
     </motion.li>
   );
 });

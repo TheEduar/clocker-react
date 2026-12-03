@@ -1,5 +1,6 @@
 // src/components/admin/Dashboard.jsx
-import { lazy, Suspense, memo, useCallback } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
+import { motion } from "framer-motion";
 import {
   faUserPlus,
   faTimeline,
@@ -14,10 +15,14 @@ import {
   faCalendarDays,
 } from "@fortawesome/free-solid-svg-icons";
 import { useDashboard } from "../../hooks/useDashboard";
-import Header from "../layout/Header";
+import Sidebar from "../layout/Sidebar";
+import TopBar from "../layout/TopBar";
+import { MyStatusProvider } from "../../contexts/MyStatusContext";
+import { usePersistentState } from "../../hooks/usePersistentState";
 import Badge from "../common/Badge";
 import Button from "../common/Button";
 import Pagination from "../common/Pagination";
+import { fadeInUp } from "../common/animations";
 
 const StatusManager = lazy(() => import("../dashboard/StatusManager"));
 const MyAttendance = lazy(() => import("../dashboard/MyAttendance"));
@@ -32,7 +37,7 @@ const EventsPanel = lazy(() => import("../events/EventsPanel"));
 const FilterBar = lazy(() => import("./FilterBar"));
 
 const TabLoader = () => (
-  <div className="flex items-center justify-center py-12 text-vgsgray animate-pulse">
+  <div className="flex items-center justify-center py-12 text-vgsgray">
     <Badge
         variant="blue"
         size="lg"
@@ -44,72 +49,67 @@ const TabLoader = () => (
   </div>
 );
 
-const DashboardNavigation = memo(({ allowedTabs, activeTab, onTabChange }) => {
-  if (allowedTabs.length <= 1) return null;
-  return (
-    <nav className="border-b border-vgsgray/50 bg-vgswhite sticky top-20 z-30">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2">
-        <ul className="-mb-px flex space-x-2 p-1 pb-1 overflow-x-auto no-scrollbar">
-          {allowedTabs.map((tab) => (
-            <li key={tab.id}>
-              <Button
-                onClick={() => onTabChange(tab.id)}
-                variant={activeTab === tab.id ? "active" : "transparent"}
-                animation={activeTab === tab.id ? null : "pop"}
-                icon={tab.icon}
-                className="whitespace-nowrap text-xs sm:text-sm transition-all duration-200"
-              >
-                {tab.label}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </nav>
-  );
-});
-
 const ALL_TABS = [
   {
     id: "my_status",
     label: "My Status",
     icon: faUserClock,
     perm: "Update Status",
+    group: "personal",
   },
   {
     id: "my_attendance",
     label: "My Attendance",
     icon: faBusinessTime,
     perm: "Update Status",
+    group: "personal",
   },
-  { id: "status", label: "Real-Time", icon: faTimeline, perm: "Manage Users" },
-  { id: "users", label: "Users List", icon: faUser, perm: "Edit Users" },
+  {
+    id: "status",
+    label: "Real-Time",
+    icon: faTimeline,
+    perm: "Manage Users",
+    group: "team",
+  },
+  {
+    id: "users",
+    label: "Users List",
+    icon: faUser,
+    perm: "Edit Users",
+    group: "team",
+  },
   {
     id: "history",
     label: "History",
     icon: faClockRotateLeft,
     perm: "View history",
+    group: "team",
   },
-  { id: "chat", label: "Chat", icon: faComments, perm: "Chat" },
+  { id: "chat", label: "Chat", icon: faComments, perm: "Chat", group: "team" },
   {
     id: "notifications",
     label: "Notifications",
     icon: faBell,
     perm: "Send Custom Notifications",
+    group: "team",
   },
   {
     id: "events",
     label: "Events",
     icon: faCalendarDays,
     perm: ["Update Status", "create_events"],
+    group: "team",
   },
   {
     id: "reports",
     label: "Stats & Payroll",
     icon: faChartLine,
     perm: "View stats",
+    group: "reports",
   },
 ];
+
+const SIDEBAR_STORAGE_KEY = "clocker.sidebarCollapsed";
 
 const AdminDashboard = () => {
   const {
@@ -167,19 +167,48 @@ const AdminDashboard = () => {
     });
   }, [setFilters]);
 
+  const [sidebarCollapsed, setSidebarCollapsed] = usePersistentState(
+    SIDEBAR_STORAGE_KEY,
+    false,
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+  const toggleSidebar = useCallback(
+    () => setSidebarCollapsed((collapsed) => !collapsed),
+    [setSidebarCollapsed],
+  );
+
+  const activeLabel = allowedTabs.find((tab) => tab.id === activeTab)?.label;
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header title="Office Live Hub" />
-      <DashboardNavigation
-        allowedTabs={allowedTabs}
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-      />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <MyStatusProvider>
+      <div className="min-h-screen bg-vgsgray/10">
+        <Sidebar
+          tabs={allowedTabs}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={toggleSidebar}
+          mobileOpen={mobileMenuOpen}
+          onMobileClose={closeMobileMenu}
+        />
+        <div
+          className={`transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            sidebarCollapsed ? "lg:pl-16" : "lg:pl-64"
+          }`}
+        >
+          <TopBar
+            title={activeLabel}
+            onMenuClick={() => setMobileMenuOpen(true)}
+          />
+          <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
         <Suspense fallback={<TabLoader />}>
-          <div
+          <motion.div
             key={activeTab}
-            className="animate-in fade-in slide-in-from-bottom-4 duration-500 ease-out"
+            initial="hidden"
+            animate="visible"
+            variants={fadeInUp}
           >
             {needsFilterBar && (
               <FilterBar
@@ -189,7 +218,7 @@ const AdminDashboard = () => {
                 showStatusFilter={showStatusFilter}
               />
             )}
-            <section className="mt-2">
+            <section role="tabpanel">
               {activeTab === "my_status" && <StatusManager />}
 
               {activeTab === "status" &&
@@ -210,7 +239,7 @@ const AdminDashboard = () => {
               {activeTab === "users" && (
                 <div>
                   <header className="mb-6 flex justify-between items-center">
-                    <h2 className="text-xl font-bold text-vgsred">
+                    <h2 className="text-xl font-medium text-vgsblack">
                       User Administration
                     </h2>
                     <Button
@@ -266,7 +295,7 @@ const AdminDashboard = () => {
                 />
               </footer>
             )}
-          </div>
+          </motion.div>
         </Suspense>
         {showUserForm && (
           <Suspense fallback={null}>
@@ -282,8 +311,10 @@ const AdminDashboard = () => {
             </div>
           </Suspense>
         )}
-      </main>
-    </div>
+          </main>
+        </div>
+      </div>
+    </MyStatusProvider>
   );
 };
 

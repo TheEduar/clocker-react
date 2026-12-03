@@ -67,12 +67,12 @@ const AttendancePromptModal = () => {
           initial="hidden"
           animate="visible"
           exit="exit"
-          className="relative bg-vgswhite rounded-2xl shadow-[0_12px_40px_rgb(12,34,75,0.1)] border border-vgsgray/20 w-full max-w-md overflow-hidden z-10"
+          className="relative bg-vgswhite rounded-xl shadow-[0_12px_40px_rgb(12,34,75,0.1)] border border-vgsgray/20 w-full max-w-md overflow-hidden z-10"
           role="dialog"
           aria-modal="true"
         >
-          {/* Top colored accent bar */}
-          <div className="h-2 bg-linear-to-r from-vgsred via-vgsdarkblue to-green-500" />
+          {/* Top accent bar */}
+          <div className="h-1.5 bg-vgsred" />
 
           <div className="p-6">
             <header className="flex items-start justify-between gap-4 mb-4">

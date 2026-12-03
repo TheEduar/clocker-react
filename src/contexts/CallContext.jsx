@@ -9,6 +9,7 @@ import {
 import { useAuth } from "./AuthContext";
 import { useNotification } from "./NotificationContext";
 import { RTC_CONFIG } from "../config/webrtc";
+import { getLocalMedia, listMediaDevices, getDeviceTrack } from "../utils/webrtc";
 
 export const CallContext = createContext();
 export const useCall = () => useContext(CallContext);
@@ -37,6 +38,15 @@ export const CallProvider = ({ children }) => {
   const [isCamOff, setIsCamOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const [availableDevices, setAvailableDevices] = useState({
+    cameras: [],
+    microphones: [],
+    speakers: [],
+  });
+  const [selectedDevices, setSelectedDevices] = useState({
+    cameraId: null,
+    microphoneId: null,
+  });
   const [resumableCall, setResumableCall] = useState(() => {
     try {
       const saved = sessionStorage.getItem(SESSION_STORAGE_KEY);
@@ -360,9 +370,8 @@ export const CallProvider = ({ children }) => {
           callRoomId,
         );
 
-        let myStream;
-        try {
-          myStream = await navigator.mediaDevices.getUserMedia({
+        const myStream = await getLocalMedia(
+          {
             video: isVideo
               ? {
                   facingMode: "user",
@@ -375,14 +384,9 @@ export const CallProvider = ({ children }) => {
               noiseSuppression: true,
               autoGainControl: true,
             },
-          });
-        } catch (_devErr) {
-          console.warn("[CallContext] Fallback a restricciones basicas en startCall:", _devErr);
-          myStream = await navigator.mediaDevices.getUserMedia({
-            video: isVideo,
-            audio: true,
-          });
-        }
+          },
+          { video: isVideo, audio: true }
+        );
 
         localStreamRef.current = myStream;
         setStream(myStream);
@@ -451,9 +455,8 @@ export const CallProvider = ({ children }) => {
         callRoomId,
       );
 
-      let myStream;
-      try {
-        myStream = await navigator.mediaDevices.getUserMedia({
+      const myStream = await getLocalMedia(
+        {
           video: isVideo
             ? {
                 facingMode: "user",
@@ -466,14 +469,9 @@ export const CallProvider = ({ children }) => {
             noiseSuppression: true,
             autoGainControl: true,
           },
-        });
-      } catch (_devErr) {
-        console.warn("[CallContext] Fallback a restricciones basicas en acceptCall:", _devErr);
-        myStream = await navigator.mediaDevices.getUserMedia({
-          video: isVideo,
-          audio: true,
-        });
-      }
+        },
+        { video: isVideo, audio: true }
+      );
 
       localStreamRef.current = myStream;
       setStream(myStream);
@@ -590,6 +588,56 @@ export const CallProvider = ({ children }) => {
     }
     return false;
   }, [socket]);
+
+  const refreshDevices = useCallback(async () => {
+    setAvailableDevices(await listMediaDevices());
+  }, []);
+
+  const switchDevice = useCallback(
+    async (kind, deviceId) => {
+      if (!localStreamRef.current) return;
+      const isVideo = kind === "camera";
+      try {
+        const newTrack = await getDeviceTrack(kind, deviceId);
+        if (!newTrack) return;
+
+        const oldTrack = isVideo
+          ? localStreamRef.current.getVideoTracks()[0]
+          : localStreamRef.current.getAudioTracks()[0];
+        if (oldTrack) {
+          newTrack.enabled = oldTrack.enabled;
+          localStreamRef.current.removeTrack(oldTrack);
+          oldTrack.stop();
+        }
+        localStreamRef.current.addTrack(newTrack);
+        if (isVideo) cameraTrackRef.current = newTrack;
+
+        // Keep the screen share untouched while it is live.
+        if (peerConnectionRef.current && !(isVideo && screenStreamRef.current)) {
+          const sender = peerConnectionRef.current
+            .getSenders()
+            .find((s) => s.track && s.track.kind === newTrack.kind);
+          if (sender) await sender.replaceTrack(newTrack);
+        }
+
+        setStream(new MediaStream(localStreamRef.current.getTracks()));
+        setStreamVersion((v) => v + 1);
+        setSelectedDevices((prev) => ({
+          ...prev,
+          [isVideo ? "cameraId" : "microphoneId"]: deviceId,
+        }));
+      } catch (err) {
+        console.warn("[CallContext] Could not switch device:", err);
+        addNotification(
+          "Error de dispositivos",
+          "No se pudo cambiar al dispositivo seleccionado.",
+          "error",
+          true
+        );
+      }
+    },
+    [addNotification]
+  );
 
   const stopScreenShare = useCallback(async () => {
     if (screenStreamRef.current) {
@@ -919,6 +967,8 @@ export const CallProvider = ({ children }) => {
         isCamOff,
         isScreenSharing,
         isReconnecting,
+        availableDevices,
+        selectedDevices,
         resumableCall,
         startCall,
         acceptCall,
@@ -929,6 +979,8 @@ export const CallProvider = ({ children }) => {
         toggleVideo,
         startScreenShare,
         stopScreenShare,
+        refreshDevices,
+        switchDevice,
         resumeCall,
         discardResumableCall,
       }}

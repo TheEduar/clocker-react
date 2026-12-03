@@ -28,6 +28,7 @@ import RemoteVideoTile from "./meeting/RemoteVideoTile";
 import LocalVideoTile from "./meeting/LocalVideoTile";
 import MeetingParticipantsDrawer from "./meeting/MeetingParticipantsDrawer";
 import MeetingControls from "./meeting/MeetingControls";
+import useActiveSpeaker from "./meeting/useActiveSpeaker";
 
 
 // Main Meeting Room Component
@@ -43,12 +44,16 @@ const MeetingRoom = () => {
     isAudioMuted,
     isVideoOff,
     isScreenSharing,
+    availableDevices,
+    selectedDevices,
     leaveMeeting,
     endMeetingForAll,
     toggleAudio,
     toggleVideo,
     startScreenShare,
     stopScreenShare,
+    refreshDevices,
+    switchDevice,
     setIsMinimized,
   } = useMeeting();
 
@@ -78,6 +83,19 @@ const MeetingRoom = () => {
 
   const peersList = useMemo(() => Object.values(remotePeers), [remotePeers]);
   const totalParticipants = peersList.length + 1;
+
+  // Active-speaker detection across local + remote audio streams.
+  const speakerEntries = useMemo(() => {
+    const list = [];
+    if (localStream && !isAudioMuted)
+      list.push({ id: "local", stream: localStream });
+    peersList.forEach((p) => {
+      if (p.stream && !p.is_audio_muted)
+        list.push({ id: p.socket_id, stream: p.stream });
+    });
+    return list;
+  }, [localStream, isAudioMuted, peersList]);
+  const speakingId = useActiveSpeaker(speakerEntries);
 
   // Auto-focus on peer who is sharing screen (unless user manually pinned someone else)
   useEffect(() => {
@@ -140,12 +158,12 @@ const MeetingRoom = () => {
   // Connecting screen
   if (isJoining && !isJoined) {
     return (
-      <div className="fixed inset-0 z-9999 bg-gray-950/95 backdrop-blur-md flex flex-col items-center justify-center text-white p-4">
+      <div className="fixed inset-0 z-9999 bg-vgsblack/95 backdrop-blur-md flex flex-col items-center justify-center text-vgswhite p-4">
         <div className="w-14 h-14 rounded-full border-4 border-vgsdarkblue border-t-transparent animate-spin mb-4" />
-        <h3 className="text-base font-bold text-white">
+        <h3 className="text-base font-semibold text-vgswhite">
           Connecting to meeting...
         </h3>
-        <p className="text-xs text-gray-400 mt-1">
+        <p className="text-xs text-vgswhite/60 mt-1">
           Accessing camera and microphone
         </p>
       </div>
@@ -178,12 +196,12 @@ const MeetingRoom = () => {
         <motion.div
           drag
           dragMomentum={false}
-          className="fixed bottom-6 right-6 z-10000 w-84 bg-gray-900/95 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl overflow-hidden flex flex-col select-none"
+          className="fixed bottom-6 right-6 z-10000 w-84 max-w-[calc(100vw-1.5rem)] bg-vgsblack/95 backdrop-blur-xl border border-vgswhite/15 rounded-xl shadow-lg overflow-hidden flex flex-col select-none"
         >
-          <header className="p-3 bg-gray-800/80 flex items-center justify-between border-b border-white/10 cursor-grab active:cursor-grabbing">
+          <header className="p-3 bg-vgswhite/5 flex items-center justify-between border-b border-vgswhite/10 cursor-grab active:cursor-grabbing">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-xs font-bold text-white truncate max-w-35">
+              <span className="text-xs font-semibold text-vgswhite truncate max-w-35">
                 {focusedPeer?.is_sharing
                   ? `[Screen Share] ${focusedPeer.name}`
                   : focusedPeer
@@ -207,12 +225,12 @@ const MeetingRoom = () => {
                 size="xs"
                 icon={faPhoneSlash}
                 onClick={leaveMeeting}
-                className="text-red-400 hover:text-red-300 p-1 text-xs"
+                className="text-vgsred hover:text-vgsred/80 p-1 text-xs"
                 title="Leave"
               />
             </div>
           </header>
-          <div className="h-48 relative bg-black flex items-center justify-center overflow-hidden">
+          <div className="h-48 relative bg-vgsblack flex items-center justify-center overflow-hidden">
             {!isLocalFocused && focusedPeer ? (
               <RemoteVideoTile
                 peer={focusedPeer}
@@ -232,7 +250,7 @@ const MeetingRoom = () => {
               />
             )}
           </div>
-          <footer className="p-2.5 bg-gray-950 flex items-center justify-center gap-3">
+          <footer className="p-2.5 bg-vgsblack flex items-center justify-center gap-3">
             <Button
               type="button"
               variant={isAudioMuted ? "red" : "gray"}
@@ -294,13 +312,13 @@ const MeetingRoom = () => {
                   <span>{activeMeeting.meetingCode}</span>
                   <FontAwesomeIcon
                     icon={copied ? faCheck : faCopy}
-                    className={copied ? "text-gvgsred" : ""}
+                    className={copied ? "text-vgsred" : ""}
                   />
                 </button>
                 <div className="relative">
                   <Button
                     variant="red"
-                    size="sx"
+                    size="sm"
                     icon={
                       layoutMode === "grid"
                         ? faTableCellsLarge
@@ -328,7 +346,7 @@ const MeetingRoom = () => {
                             stiffness: 350,
                             damping: 25,
                           }}
-                          className="absolute right-0 mt-2 w-48 bg-vgswhite rounded-lg z-50"
+                          className="absolute right-0 mt-2 w-48 bg-vgswhite rounded-lg border border-vgsgray/20 shadow-lg overflow-hidden z-50"
                         >
                           <button
                             type="button"
@@ -374,7 +392,7 @@ const MeetingRoom = () => {
                             }}
                             className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium transition-colors ${
                               layoutMode === "spotlight"
-                                ? "bg-vgsblue text-fullwhite"
+                                ? "bg-vgsdarkblue text-vgswhite"
                                 : "text-vgsblack hover:bg-vgsgray/50"
                             }`}
                           >
@@ -393,7 +411,7 @@ const MeetingRoom = () => {
                 <Button
                   type="button"
                   variant="white"
-                  size="sx"
+                  size="sm"
                   icon={faCompress}
                   onClick={() => setIsMinimized(true)}
                   title="Minimize"
@@ -401,7 +419,7 @@ const MeetingRoom = () => {
 
                 <Button
                   variant="red"
-                  size="sx"
+                  size="sm"
                   icon={faUsers}
                   title={`${totalParticipants} participants`}
                   onClick={() => setShowParticipants((prev) => !prev)}
@@ -433,6 +451,7 @@ const MeetingRoom = () => {
                         isHost={activeMeeting.isHost}
                         isPinned={pinnedPeerId === "local"}
                         onTogglePin={handleTogglePin}
+                        isActiveSpeaker={speakingId === "local"}
                       />
 
                       {peersList.map((peer) => (
@@ -441,6 +460,7 @@ const MeetingRoom = () => {
                           peer={peer}
                           isPinned={pinnedPeerId === peer.socket_id}
                           onTogglePin={handleTogglePin}
+                          isActiveSpeaker={speakingId === peer.socket_id}
                         />
                       ))}
                     </motion.div>
@@ -469,6 +489,7 @@ const MeetingRoom = () => {
                           isHost={activeMeeting.isHost}
                           isPinned={pinnedPeerId === "local"}
                           onTogglePin={handleTogglePin}
+                          isActiveSpeaker={speakingId === "local"}
                           isMainStage={true}
                         />
                       ) : focusedPeer ? (
@@ -476,6 +497,7 @@ const MeetingRoom = () => {
                           peer={focusedPeer}
                           isPinned={pinnedPeerId === focusedPeer.socket_id}
                           onTogglePin={handleTogglePin}
+                          isActiveSpeaker={speakingId === focusedPeer.socket_id}
                           isMainStage={true}
                         />
                       ) : null}
@@ -494,6 +516,7 @@ const MeetingRoom = () => {
                             isHost={activeMeeting.isHost}
                             isPinned={pinnedPeerId === "local"}
                             onTogglePin={handleTogglePin}
+                            isActiveSpeaker={speakingId === "local"}
                           />
                         </div>
                       )}
@@ -513,6 +536,7 @@ const MeetingRoom = () => {
                               peer={peer}
                               isPinned={pinnedPeerId === peer.socket_id}
                               onTogglePin={handleTogglePin}
+                              isActiveSpeaker={speakingId === peer.socket_id}
                             />
                           </div>
                         ))}
@@ -542,6 +566,7 @@ const MeetingRoom = () => {
                           isHost={activeMeeting.isHost}
                           isPinned={pinnedPeerId === "local"}
                           onTogglePin={handleTogglePin}
+                          isActiveSpeaker={speakingId === "local"}
                           isMainStage={true}
                         />
                       ) : focusedPeer ? (
@@ -549,6 +574,7 @@ const MeetingRoom = () => {
                           peer={focusedPeer}
                           isPinned={pinnedPeerId === focusedPeer.socket_id}
                           onTogglePin={handleTogglePin}
+                          isActiveSpeaker={speakingId === focusedPeer.socket_id}
                           isMainStage={true}
                         />
                       ) : null}
@@ -556,7 +582,7 @@ const MeetingRoom = () => {
 
                     {/* Corner Picture-in-Picture for self/secondary view */}
                     {!isLocalFocused && (
-                      <div className="absolute bottom-6 right-6 w-44 sm:w-56 h-28 sm:h-36 shadow-2xl rounded-2xl overflow-hidden border-2 border-white/20 z-10">
+                      <div className="absolute bottom-6 right-6 w-44 sm:w-56 h-28 sm:h-36 shadow-lg rounded-xl overflow-hidden border-2 border-vgswhite/20 z-10">
                         <LocalVideoTile
                           localStream={localStream}
                           isAudioMuted={isAudioMuted}
@@ -566,6 +592,7 @@ const MeetingRoom = () => {
                           isHost={activeMeeting.isHost}
                           isPinned={pinnedPeerId === "local"}
                           onTogglePin={handleTogglePin}
+                          isActiveSpeaker={speakingId === "local"}
                         />
                       </div>
                     )}
@@ -600,6 +627,10 @@ const MeetingRoom = () => {
               leaveMeeting={leaveMeeting}
               isHost={activeMeeting.isHost}
               endMeetingForAll={endMeetingForAll}
+              availableDevices={availableDevices}
+              selectedDevices={selectedDevices}
+              onSwitchDevice={switchDevice}
+              onRefreshDevices={refreshDevices}
             />
           </motion.div>
         </AnimatePresence>

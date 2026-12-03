@@ -38,56 +38,61 @@ const renderMessageContent = (text, isMe) => {
   });
 };
 
-const ChatMessageItem = memo(({ message, currentUserId, onPreview }) => {
-  const isMe = Number(message.sender_id) === Number(currentUserId);
-  const formattedTime = message.created_at
-    ? new Date(message.created_at).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
+const ChatMessageItem = memo(
+  ({ message, currentUserId, onPreview, continuation = false, showTime = true }) => {
+    const isMe = Number(message.sender_id) === Number(currentUserId);
+    const formattedTime = message.created_at
+      ? new Date(message.created_at).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
 
-  return (
-    <motion.article
-      variants={popIn}
-      initial="hidden"
-      animate="visible"
-      className={`flex ${isMe ? "justify-end" : "justify-start"} w-full min-w-0`}
-    >
-      <div
-        className={`max-w-[85%] sm:max-w-[75%] min-w-0 p-3 rounded-2xl shadow-sm text-sm wrap-break-word ${
-          isMe
-            ? "bg-vgsdarkblue text-vgswhite rounded-tr-none"
-            : "bg-vgswhite text-vgsblack rounded-tl-none border border-vgsgray/20"
+    return (
+      <motion.article
+        variants={popIn}
+        initial="hidden"
+        animate="visible"
+        className={`flex ${isMe ? "justify-end" : "justify-start"} w-full min-w-0 ${
+          continuation ? "mt-0.5" : "mt-3"
         }`}
       >
-        {message.file_url && (
-          <MediaMessage
-            fileUrl={message.file_url}
-            fileType={message.file_type}
-            fileName={message.file_name}
-            isMe={isMe}
-            onPreview={onPreview}
-          />
-        )}
-        {message.message && (
-          <p
-            className={`${message.file_url ? "mt-2" : ""} leading-relaxed wrap-break-word`}
-          >
-            {renderMessageContent(message.message, isMe)}
-          </p>
-        )}
-        <p
-          className={`text-[9px] mt-1 text-right opacity-60 ${
-            isMe ? "text-vgswhite" : "text-vgsgray"
+        <div
+          className={`max-w-[85%] sm:max-w-[75%] min-w-0 px-3 py-2 rounded-2xl text-sm wrap-break-word ${
+            isMe
+              ? "bg-vgsdarkblue text-vgswhite"
+              : "bg-vgswhite text-vgsblack border border-vgsgray/20"
           }`}
         >
-          {formattedTime}
-        </p>
-      </div>
-    </motion.article>
-  );
-});
+          {message.file_url && (
+            <MediaMessage
+              fileUrl={message.file_url}
+              fileType={message.file_type}
+              fileName={message.file_name}
+              onPreview={onPreview}
+            />
+          )}
+          {message.message && (
+            <p
+              className={`${message.file_url ? "mt-2" : ""} leading-relaxed wrap-break-word`}
+            >
+              {renderMessageContent(message.message, isMe)}
+            </p>
+          )}
+          {showTime && (
+            <p
+              className={`text-[10px] mt-1 text-right ${
+                isMe ? "text-vgswhite/60" : "text-vgsgray"
+              }`}
+            >
+              {formattedTime}
+            </p>
+          )}
+        </div>
+      </motion.article>
+    );
+  },
+);
 
 ChatMessageItem.displayName = "ChatMessageItem";
 

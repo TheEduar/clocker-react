@@ -2,11 +2,7 @@
 import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faChevronLeft,
-  faChevronRight,
-  faExclamationTriangle,
-} from "@fortawesome/free-solid-svg-icons";
+import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import StatusBadge from "../common/StatusBadge";
 
 const StatusLegend = ({
@@ -14,7 +10,6 @@ const StatusLegend = ({
   hiddenCats,
   onToggle,
   appliedFilter = "",
-  isOverrate = false,
 }) => {
   const scrollRef = useRef(null);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
@@ -80,7 +75,8 @@ const StatusLegend = ({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -5 }}
             onClick={() => scrollBy(-120)}
-            className="absolute left-0 z-10 bg-linear-to-r from-vgswhite via-vgswhite to-transparent pr-4 pl-1 text-vgsgray hover:text-vgsblack transition-colors"
+            aria-label="Scroll legend left"
+            className="absolute left-0 z-10 bg-linear-to-r from-vgswhite via-vgswhite to-transparent pr-4 pl-1 text-vgsblack/60 hover:text-vgsblack transition-colors"
           >
             <FontAwesomeIcon icon={faChevronLeft} size="xs" />
           </motion.button>
@@ -98,23 +94,22 @@ const StatusLegend = ({
       >
         <AnimatePresence mode="popLayout">
           {filteredList.map((status) => (
-            <motion.div
+            <motion.button
+              type="button"
               key={status}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              aria-pressed={!hiddenCats.has(status)}
               onClick={() => {
                 if (!moved) onToggle(status);
               }}
             >
               <StatusBadge
                 status={status}
-                icon={isOverrate ? faExclamationTriangle : null}
-                className={`transition-all ${hiddenCats.has(status) ? "grayscale opacity-30" : "opacity-100"}`}
+                className={`transition-[opacity,filter] duration-150 ${hiddenCats.has(status) ? "grayscale opacity-30" : "opacity-100"}`}
               />
-            </motion.div>
+            </motion.button>
           ))}
         </AnimatePresence>
       </div>
@@ -126,7 +121,8 @@ const StatusLegend = ({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 5 }}
             onClick={() => scrollBy(120)}
-            className="absolute right-0 z-10 bg-linear-to-l from-vgswhite via-vgswhite to-transparent pl-4 pr-1 text-vgsgray hover:text-vgsblack transition-colors"
+            aria-label="Scroll legend right"
+            className="absolute right-0 z-10 bg-linear-to-l from-vgswhite via-vgswhite to-transparent pl-4 pr-1 text-vgsblack/60 hover:text-vgsblack transition-colors"
           >
             <FontAwesomeIcon icon={faChevronRight} size="xs" />
           </motion.button>

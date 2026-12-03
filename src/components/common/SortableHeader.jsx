@@ -20,13 +20,11 @@ const SortableHeader = ({
   return (
     <th
       scope="col"
-      className={`py-3 bg-vgsred text-vgswhite cursor-pointer group select-none transition-colors hover:bg-vgsred/80 ${className}`}
+      className={`py-3 bg-vgsgray/10 text-vgsblack/60 border-b border-vgsblack/[0.08] cursor-pointer group select-none transition-colors hover:bg-vgsgray/20 hover:text-vgsblack ${className}`}
       onClick={() => onSort(column)}
     >
       <div className="flex items-center justify-center gap-2">
-        <span className="uppercase tracking-wider text-[11px] font-bold group-hover:underline">
-          {label}
-        </span>
+        <span className="text-xs font-medium">{label}</span>
         <motion.div
           animate={{
             opacity: isActive ? 1 : 0.4,

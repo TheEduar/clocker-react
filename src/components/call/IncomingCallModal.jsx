@@ -5,6 +5,7 @@ import { faPhone, faPhoneSlash, faVideo } from "@fortawesome/free-solid-svg-icon
 import Button from "../common/Button";
 import Image from "../common/Image";
 import api from "../../services/api";
+import { shortenName } from "../../utils/formatters";
 
 const IncomingCallModal = ({
   callerInfo,
@@ -20,14 +21,14 @@ const IncomingCallModal = ({
       transition={{ type: "spring", stiffness: 300, damping: 25 }}
       className="fixed bottom-6 right-6 z-10005 pointer-events-auto"
     >
-      <div className="bg-gray-900/95 backdrop-blur-xl border border-white/20 shadow-2xl rounded-2xl p-5 w-84 text-white flex flex-col items-center">
+      <div className="bg-vgsblack/95 backdrop-blur-xl border border-vgswhite/15 shadow-lg rounded-xl p-5 w-84 max-w-[calc(100vw-1.5rem)] text-vgswhite flex flex-col items-center">
         <div className="relative mb-3">
           <Image
             src={api.getFileUrl(callerInfo?.avatar, callerInfo?.name)}
-            alt={callerInfo?.name || "Usuario"}
-            className="w-16 h-16 rounded-full object-cover border-2 border-white/30 shadow-lg"
+            alt={callerInfo?.name || "User"}
+            className="w-16 h-16 rounded-full object-cover border-2 border-vgswhite/30"
           />
-          <span className="absolute -bottom-1 -right-1 bg-green-500 text-white rounded-full p-1.5 shadow-md flex items-center justify-center animate-bounce">
+          <span className="absolute -bottom-1 -right-1 bg-green-500 text-vgswhite rounded-full p-1.5 flex items-center justify-center animate-bounce">
             <FontAwesomeIcon
               icon={callType === "video" ? faVideo : faPhone}
               className="text-xs"
@@ -35,13 +36,13 @@ const IncomingCallModal = ({
           </span>
         </div>
 
-        <h4 className="text-base font-bold truncate max-w-full text-center">
-          {callerInfo?.name || "Usuario"}
+        <h4 className="text-base font-semibold truncate max-w-full text-center">
+          {shortenName(callerInfo?.name) || "User"}
         </h4>
-        <p className="text-xs text-white/60 mb-4 text-center">
+        <p className="text-xs text-vgswhite/60 mb-4 text-center">
           {callType === "video"
-            ? "Videollamada entrante..."
-            : "Llamada de voz entrante..."}
+            ? "Incoming video call..."
+            : "Incoming voice call..."}
         </p>
 
         <div className="flex gap-3 w-full">
@@ -49,17 +50,17 @@ const IncomingCallModal = ({
             variant="none"
             icon={faPhone}
             onClick={acceptCall}
-            className="flex-1 bg-green-500 hover:bg-green-600 text-white py-2.5 rounded-xl text-xs font-bold shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+            className="flex-1 bg-green-500 hover:bg-green-600 text-vgswhite py-2.5 rounded-lg text-xs font-semibold transition-colors active:scale-95 flex items-center justify-center gap-2"
           >
-            Aceptar
+            Accept
           </Button>
           <Button
             variant="none"
             icon={faPhoneSlash}
             onClick={rejectCall}
-            className="flex-1 bg-red-500 hover:bg-red-600 text-white py-2.5 rounded-xl text-xs font-bold shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+            className="flex-1 bg-vgsred hover:bg-vgsred/90 text-vgswhite py-2.5 rounded-lg text-xs font-semibold transition-colors active:scale-95 flex items-center justify-center gap-2"
           >
-            Rechazar
+            Decline
           </Button>
         </div>
       </div>
