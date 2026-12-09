@@ -1,6 +1,6 @@
 // src/components/events/EventFormModal.jsx
-import { useState, useEffect, useCallback, memo } from "react";
-import { motion, AnimatePresence, useDragControls } from "framer-motion";
+import { useState, useEffect, useCallback, useMemo, memo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   faCalendarPlus,
   faEdit,
@@ -12,6 +12,7 @@ import {
   faCheck,
   faTag,
   faCalendarDays,
+  faClock,
   faAngleLeft,
   faArrowsRotate,
   faVideo,
@@ -26,14 +27,32 @@ import Image from "../common/Image";
 import api from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
-import { toInputDateTime, toIsoDateTime, shortenName } from "../../utils/formatters";
+import {
+  formatDuration,
+  toInputDateTime,
+  toIsoDateTime,
+  shortenName,
+} from "../../utils/formatters";
 
+
+// Same-day time helpers: "HH:mm" (24h) is stored, 12h is shown.
+const pad2 = (n) => String(n).padStart(2, "0");
+const minutesOf = (hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
+const hhmmOf = (mins) => `${pad2(Math.floor(mins / 60))}:${pad2(mins % 60)}`;
+const to12h = (hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${pad2(m)} ${h < 12 ? "AM" : "PM"}`;
+};
+const LAST_SLOT = 23 * 60 + 45; // 23:45, last 15-min slot of the day
 
 /**
  * Sub-componente: Campos principales del evento
  */
 const EventFormFields = memo(
-  ({ formData, onFieldChange, types, loadingTypes }) => {
+  ({ formData, onFieldChange, types, loadingTypes, durationLabel, endTimeOptions }) => {
     return (
       <fieldset className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Title */}
@@ -41,19 +60,20 @@ const EventFormFields = memo(
           <Input
             required
             type="text"
-            label="Event Title"
+            label="Event title"
             icon={faCalendarPlus}
             value={formData.title}
             onChange={(e) => onFieldChange("title", e.target.value)}
-            placeholder="E.g.: Active Stretching Break / Team Training"
+            placeholder="e.g. Team training"
           />
         </div>
 
         {/* Event Type */}
-        <div className="space-y-1 md:col-span-2">
+        <div className="md:col-span-2">
           <Input
+            required
             type="select"
-            label="Event Type *"
+            label="Event type"
             icon={faTag}
             value={formData.event_type_id}
             onChange={(e) => onFieldChange("event_type_id", e.target.value)}
@@ -71,38 +91,58 @@ const EventFormFields = memo(
           </Input>
         </div>
 
-        {/* Start Date & Time */}
+        {/* Start date and time */}
         <Input
           required
           type="datetime-local"
-          label="Start Date and Time"
+          label="Start date and time"
           icon={faCalendarDays}
           value={formData.start_time}
           onChange={(e) => onFieldChange("start_time", e.target.value)}
         />
 
-        {/* End Date & Time */}
-        <Input
-          required
-          type="datetime-local"
-          label="End Date and Time"
-          icon={faCalendarDays}
-          value={formData.end_time}
-          onChange={(e) => onFieldChange("end_time", e.target.value)}
-        />
+        {/* End time — same day, and only slots after the start are offered */}
+        <div>
+          <Input
+            required
+            type="select"
+            label="End time"
+            icon={faClock}
+            value={formData.end_time}
+            onChange={(e) => onFieldChange("end_time", e.target.value)}
+          >
+            {endTimeOptions.length === 0 ? (
+              <option value="">Set a start time first</option>
+            ) : (
+              endTimeOptions.map((t) => (
+                <option key={t} value={t}>
+                  {to12h(t)}
+                </option>
+              ))
+            )}
+          </Input>
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-vgsgray">
+            <FontAwesomeIcon icon={faClock} className="text-[11px]" />
+            {durationLabel ? `Duration ${durationLabel}` : "Ends the same day"}
+          </p>
+        </div>
 
         {/* Description */}
-        <div className="space-y-1 md:col-span-2">
-          <label className="block mb-1.5 text-sm font-medium text-vgsblack cursor-pointer">
-            Description or Instructions
+        <div className="md:col-span-2">
+          <label
+            htmlFor="event-description"
+            className="block mb-1.5 text-sm font-medium text-vgsblack cursor-pointer"
+          >
+            Description
           </label>
           <textarea
+            id="event-description"
             name="description"
             value={formData.description}
             onChange={(e) => onFieldChange("description", e.target.value)}
             rows={3}
-            className="block w-full transition-all duration-200 outline-none focus:ring-2 appearance-none border border-vgsgray/50 bg-vgswhite focus:border-vgsgray focus:ring-vgsgray/20 rounded-lg p-3 text-sm text-vgsblack placeholder-vgsgray resize-none"
-            placeholder="Session details, virtual meeting link or goals for attendees..."
+            className="block w-full transition-colors duration-200 outline-none focus:ring-2 appearance-none border border-vgsgray/50 bg-vgswhite focus:border-vgsgray focus:ring-vgsgray/20 rounded-lg p-3 text-sm text-vgsblack placeholder-vgsgray resize-none"
+            placeholder="Agenda, meeting link or goals"
           />
         </div>
       </fieldset>
@@ -138,10 +178,10 @@ const EventAudienceSelector = memo(
     });
 
     return (
-      <section className="border-t pt-4 border-vgsgray">
+      <section className="border-t pt-4 border-vgsgray/20">
         <header className="flex items-center gap-2 mb-3">
           <Badge variant="blue" icon={faUsers} size="md">
-            Audience and Participants
+            Audience and participants
           </Badge>
         </header>
 
@@ -171,28 +211,21 @@ const EventAudienceSelector = memo(
           })}
         </div>
 
-        {targetType === "all" && (
-          <div className="p-3 rounded-xl bg-vgsgray/5 border border-vgsgray/20 text-xs text-vgsgray flex items-center justify-between">
+        {(targetType === "all" || targetType === "workgroup") && (
+          <div className="flex items-center justify-between rounded-xl border border-vgsgray/20 bg-vgsgray/5 p-3 text-xs text-vgsgray">
             <span className="flex items-center gap-2">
-              <FontAwesomeIcon icon={faGlobe} className="text-vgsdarkblue" />
-              <span>Broadcast to all company employees</span>
-            </span>
-            {totalParticipants && (
-              <span className="font-semibold text-vgsblack">
-                {totalParticipants} participants
+              <FontAwesomeIcon
+                icon={targetType === "all" ? faGlobe : faBriefcase}
+                className="text-vgsdarkblue"
+              />
+              <span>
+                {targetType === "all"
+                  ? "Everyone in the company is invited"
+                  : "Everyone in the workgroup is invited"}
               </span>
-            )}
-          </div>
-        )}
-
-        {targetType === "workgroup" && (
-          <div className="p-3 rounded-xl bg-vgsgray/5 border border-vgsgray/20 text-xs text-vgsgray flex items-center justify-between">
-            <span className="flex items-center gap-2">
-              <FontAwesomeIcon icon={faBriefcase} className="text-vgsdarkblue" />
-              <span>Broadcast to all workgroup members</span>
             </span>
             {totalParticipants && (
-              <span className="font-semibold text-vgsblack">
+              <span className="font-medium text-vgsblack">
                 {totalParticipants} participants
               </span>
             )}
@@ -204,7 +237,7 @@ const EventAudienceSelector = memo(
           <div className="border border-vgsgray/20 rounded-xl p-3.5 bg-vgsgray/5 space-y-3">
             <div className="flex items-center justify-between">
               <Badge variant="blue" size="xs" icon={faUsers}>
-                Selected Participants ({inviteeIds.length})
+                Selected participants ({inviteeIds.length})
               </Badge>
               {inviteeIds.length > 0 && (
                 <Button
@@ -223,7 +256,7 @@ const EventAudienceSelector = memo(
               type="text"
               value={userSearch}
               onChange={(e) => onUserSearchChange(e.target.value)}
-              placeholder="Search coworker by name or ID..."
+              placeholder="Search by name or ID"
               className="py-1.5 text-xs"
             />
 
@@ -256,9 +289,6 @@ const EventAudienceSelector = memo(
                           className="w-6 h-6 rounded-full object-cover shrink-0"
                         />
                         <span className="text-vgsblack">{shortenName(u.nombre)}</span>
-                        <span className="text-vgsgray text-[10px]">
-                          ({u.cedula})
-                        </span>
                       </div>
                       <div
                         className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
@@ -311,20 +341,20 @@ const EventMeetingConfig = memo(
     };
 
     return (
-      <section className="border-t pt-4 border-vgsgray">
+      <section className="border-t pt-4 border-vgsgray/20">
         <header className="flex items-center justify-between mb-3">
           <Badge variant="blue" icon={faVideo} size="md">
-            Virtual Meeting / Video Call
+            Meeting
           </Badge>
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={hasMeeting}
               onChange={(e) => onHasMeetingChange(e.target.checked)}
               className="w-4 h-4 accent-vgsred rounded cursor-pointer"
             />
-            <span className="text-xs font-bold text-vgsblack">
-              Enable call for this event
+            <span className="text-xs font-medium text-vgsblack">
+              Enable a call for this event
             </span>
           </label>
         </header>
@@ -334,10 +364,10 @@ const EventMeetingConfig = memo(
             {meetingCode && (
               <div className="flex items-center justify-between p-3 bg-vgswhite rounded-lg border border-vgsgray/20">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-vgsgray block">
-                    Assigned Meeting Code
+                  <span className="text-[11px] text-vgsgray block">
+                    Meeting code
                   </span>
-                  <span className="font-mono text-sm font-bold text-vgsdarkblue">
+                  <span className="font-mono text-sm font-medium text-vgsdarkblue">
                     {meetingCode}
                   </span>
                 </div>
@@ -360,18 +390,18 @@ const EventMeetingConfig = memo(
               <label className="block text-xs font-medium text-vgsblack mb-2">
                 Room type
               </label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
                   {
                     id: "video",
-                    label: "Video Call",
-                    desc: "Video camera and audio",
+                    label: "Video call",
+                    desc: "Camera and audio",
                     icon: faVideo,
                   },
                   {
                     id: "audio",
-                    label: "Voice Room",
-                    desc: "Audio only / microphone",
+                    label: "Voice room",
+                    desc: "Audio only",
                     icon: faHeadset,
                   },
                 ].map((opt) => {
@@ -381,26 +411,26 @@ const EventMeetingConfig = memo(
                       key={opt.id}
                       type="button"
                       onClick={() => onMeetingTypeChange(opt.id)}
-                      className={`p-3 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                      className={`p-3 rounded-xl border text-left transition-colors flex items-start gap-3 cursor-pointer ${
                         isSelected
-                          ? "bg-vgsdarkblue/5 border-vgsdarkblue shadow-xs"
+                          ? "bg-vgsdarkblue/5 border-vgsdarkblue"
                           : "bg-vgswhite border-vgsgray/20 hover:border-vgsgray/50"
                       }`}
                     >
                       <div
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                           isSelected
-                            ? "bg-vgsdarkblue text-white"
+                            ? "bg-vgsdarkblue text-vgswhite"
                             : "bg-vgsgray/15 text-vgsgray"
                         }`}
                       >
                         <FontAwesomeIcon icon={opt.icon} className="text-sm" />
                       </div>
                       <div className="min-w-0">
-                        <span className="text-xs font-bold text-vgsblack block leading-snug">
+                        <span className="text-xs font-medium text-vgsblack block leading-snug">
                           {opt.label}
                         </span>
-                        <span className="text-[10px] text-vgsgray block">
+                        <span className="text-[11px] text-vgsgray block">
                           {opt.desc}
                         </span>
                       </div>
@@ -468,7 +498,6 @@ const EventFormModal = ({
 
   const { addNotification } = useNotification();
   const isEditing = !!initialData?.id;
-  const dragControls = useDragControls();
 
   const [loading, setLoading] = useState(false);
   const [types, setTypes] = useState([]);
@@ -495,8 +524,49 @@ const EventFormModal = ({
     meeting_code: "",
   });
 
+  // End is a same-day time, so pair it with the start date to show the length.
+  const durationLabel = useMemo(() => {
+    if (!formData.start_time || !formData.end_time) return "";
+    const datePart = formData.start_time.slice(0, 10);
+    const minutes = Math.round(
+      (new Date(`${datePart}T${formData.end_time}`) -
+        new Date(formData.start_time)) /
+        60000
+    );
+    return minutes > 0 ? formatDuration(minutes) : "";
+  }, [formData.start_time, formData.end_time]);
+
+  // End slots offered: every 15 min after the start, within the same day.
+  // A legacy/off-grid end (editing) is kept so the select never shows blank.
+  const endTimeOptions = useMemo(() => {
+    const startPart = formData.start_time.slice(11, 16);
+    if (!startPart) return [];
+    const opts = [];
+    for (let m = minutesOf(startPart) + 15; m <= LAST_SLOT; m += 15) {
+      opts.push(hhmmOf(m));
+    }
+    if (formData.end_time && !opts.includes(formData.end_time)) {
+      opts.unshift(formData.end_time);
+    }
+    return opts;
+  }, [formData.start_time, formData.end_time]);
+
   const handleFieldChange = useCallback((field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      if (field === "start_time") {
+        const next = { ...prev, start_time: value };
+        const startPart = value.slice(11, 16);
+        // Keep the end after the new start (default +1h), same day.
+        if (
+          startPart &&
+          (!prev.end_time || minutesOf(prev.end_time) <= minutesOf(startPart))
+        ) {
+          next.end_time = hhmmOf(Math.min(minutesOf(startPart) + 60, LAST_SLOT));
+        }
+        return next;
+      }
+      return { ...prev, [field]: value };
+    });
   }, []);
 
   const handleTargetTypeChange = useCallback((targetType) => {
@@ -599,7 +669,7 @@ const EventFormModal = ({
           initialData.participants?.map((p) => p.user_id || p.id || p) ||
           [],
         start_time: toInputDateTime(initialData.start_time),
-        end_time: toInputDateTime(initialData.end_time),
+        end_time: toInputDateTime(initialData.end_time).slice(11, 16),
         has_meeting: hasMeetingInitial,
         meeting_type:
           initialData.meeting_type && initialData.meeting_type !== "none"
@@ -624,7 +694,7 @@ const EventFormModal = ({
         target_workgroup_id: currentGroupId || "",
         invitee_ids: [],
         start_time: toInputDateTime(start.toISOString()),
-        end_time: toInputDateTime(end.toISOString()),
+        end_time: toInputDateTime(end.toISOString()).slice(11, 16),
         has_meeting: false,
         meeting_type: "video",
         meeting_settings: {
@@ -672,13 +742,16 @@ const EventFormModal = ({
       return;
     }
     if (!formData.start_time || !formData.end_time) {
-      addNotification("Validation", "You must specify start and end dates and times", "warning", true);
+      addNotification("Validation", "You must set the start and end times", "warning", true);
       return;
     }
     const startIso = toIsoDateTime(formData.start_time);
-    const endIso = toIsoDateTime(formData.end_time);
+    // End shares the start date; only its time is entered.
+    const endIso = toIsoDateTime(
+      `${formData.start_time.slice(0, 10)}T${formData.end_time}`
+    );
     if (new Date(endIso) <= new Date(startIso)) {
-      addNotification("Validation", "End date must be after start date", "warning", true);
+      addNotification("Validation", "End time must be after the start time", "warning", true);
       return;
     }
     if (formData.target_type === "users" && formData.invitee_ids.length === 0) {
@@ -748,28 +821,13 @@ const EventFormModal = ({
           />
 
           <motion.div
-            drag
-            dragControls={dragControls}
-            dragListener={false}
-            dragMomentum={false}
-            dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
-            dragElastic={0.1}
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            initial={{ opacity: 0, scale: 0.98, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className={`
-              relative bg-vgswhite rounded-xl shadow-[0_12px_40px_rgb(12,34,75,0.1)] w-full max-w-2xl overflow-hidden 
-              pointer-events-auto border-t-4 border border-vgsgray/20 ${
-                isEditing ? "border-t-vgsdarkblue" : "border-t-vgsred"
-              }
-              select-none flex flex-col max-h-[90vh]
-            `}
+            exit={{ opacity: 0, scale: 0.98, y: 12 }}
+            className="relative bg-vgswhite rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.12)] w-full max-w-2xl overflow-hidden pointer-events-auto border border-vgsgray/20 flex flex-col max-h-[90vh]"
           >
-            {/* Header (Drag Handle) */}
-            <header
-              onPointerDown={(e) => dragControls.start(e)}
-              className="drag-handle cursor-grab active:cursor-grabbing p-6 bg-vgswhite flex items-center gap-4"
-            >
+            {/* Header */}
+            <header className="p-6 bg-vgswhite flex items-center gap-4 border-b border-vgsgray/10">
               <div
                 className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 text-vgswhite ${
                   isEditing ? "bg-vgsdarkblue" : "bg-vgsred"
@@ -809,6 +867,8 @@ const EventFormModal = ({
                   onFieldChange={handleFieldChange}
                   types={types}
                   loadingTypes={loadingTypes}
+                  durationLabel={durationLabel}
+                  endTimeOptions={endTimeOptions}
                 />
 
                 <EventAudienceSelector
@@ -836,7 +896,7 @@ const EventFormModal = ({
               </main>
               <footer className="p-6 bg-vgsgray/5 border-t border-vgsgray/20 flex flex-row-reverse gap-3">
                 <Button type="submit" variant={isEditing ? "blue" : "red"} animation="shrink" icon={isEditing ? faArrowsRotate : faCalendarPlus} iconClassName={loading ? "animate-spin" : ""} className="px-8" disabled={loading}>
-                  {loading ? "Saving..." : isEditing ? "Update Event" : "Create Event"}
+                  {loading ? "Saving..." : isEditing ? "Update event" : "Create event"}
                 </Button>
                 <Button type="button" variant="gray" animation="shrink" onClick={onClose} icon={faAngleLeft} className="px-6" disabled={loading}>
                   Cancel
