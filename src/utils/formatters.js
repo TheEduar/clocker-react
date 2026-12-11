@@ -68,18 +68,11 @@ export const toInputDateTime = (isoString) => {
   return new Date(date.getTime() - tzOffset).toISOString().slice(0, 16);
 };
 
-// Particles that bind to the following word to form one surname/name unit
-// (e.g. "de la Cruz"). Lowercased for comparison; display casing is preserved.
 const NAME_PARTICLES = new Set([
   "de", "del", "la", "las", "los", "y", "e", "da", "das", "do", "dos",
   "di", "della", "van", "von", "san", "santa", "bin", "al", "mac", "mc",
 ]);
 
-// Shortens a full name to "first given name + first surname" for compact views.
-// Particle runs bind to the next word so a compound surname like "De La Oz"
-// stays one unit, then the last two units are read as the two surnames. The
-// name/surname split is unknowable from a flat string, so a 3-unit name is
-// read as one given name + two surnames (matches the real dataset).
 export const shortenName = (fullName) => {
   const tokens = String(fullName || "")
     .trim()
@@ -103,13 +96,10 @@ export const shortenName = (fullName) => {
   if (units.length === 0) return tokens.join(" ");
   if (units.length <= 2) return units.join(" ");
 
-  // 3+ units: last two are the surnames; first unit is the given name.
   return `${units[0]} ${units[units.length - 2]}`;
 };
 
-// Turns a permission key/name into a readable label: separators become spaces
-// and each word gets an initial capital (e.g. "create_events" -> "Create Events").
-// The rest of each word is left as-is so existing labels and acronyms are kept.
+
 export const formatPermissionName = (name) =>
   String(name || "")
     .replace(/[_-]+/g, " ")

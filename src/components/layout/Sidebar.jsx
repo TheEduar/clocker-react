@@ -138,6 +138,7 @@ const Sidebar = ({
                       label={tab.label}
                       active={activeTab === tab.id}
                       compact={compact}
+                      groupId={group.id}
                       onClick={() => handleSelect(tab.id)}
                     />
                   </li>
